@@ -203,6 +203,7 @@ release was looked at on a screen; see Not verified.
   (`crates/blyg-web/www/`, `crates/blyg-web/src/web_labels_tests.rs`).
 
 ### Fixed
+
 What 0.38.0's user test found, before release.
 
 **Desktop: setup and settings**
@@ -292,6 +293,41 @@ What 0.38.0's user test found, before release.
   (keys, writing, links and sharing, getting started); and 0.38.0's notes
   list the walk's Others step and the names still under review.
 
+**Web** (`crates/blyg-web/src/ut038_tests.rs`)
+- **A failed Settings save is heard.** Its error line, and every other
+  error line in the web app's sheets and screens, is an alert a screen
+  reader says (a scan holds every one to it).
+- **An iPhone's `.mov` uploads.** As the studio does (`clip-check.ts`), a
+  QuickTime clip is checked for size, read whole and its boxes walked: H.264
+  goes up as `.mp4`; HEVC is refused with the way out ("Record with Camera →
+  Formats → Most Compatible"). `blyg_core::video_clips::quicktime`. `.mkv`
+  and `.3gp` are refused, as the studio refuses them, instead of being sent
+  renamed. A clip attached before the settings were read says "Settings are
+  still loading", not that the blyg needs studio 0.81.
+- **The Settings sheet keeps your edits and the focus.** A tap outside it
+  or Esc asks "Discard your changes to these settings?" when anything
+  changed; it and the reading screens keep Tab inside them (core.js
+  `trapTab`, judged by `crates/blyg-web/oracles/trap.oracle.mjs`); the focus stays after a
+  dictionary Add or Remove and on Count as read's and the Address book's
+  buttons while they save; and what Responses or Count as read saved shows
+  in the sheet (and what the sheet saved shows there).
+- **Dictionary** is in ⚙ Blyg only when the blyg serves one, and opens with
+  the focus on its card.
+- **Signals' empty lists name 👍 and 👎** (More like this, Less like this),
+  not trend arrows the web doesn't have; its tabs have a tab panel.
+- **Spoken names are words.** Glyphs (🖼, ⊕, ❝, ↩ …) are hidden from screen
+  readers on the web's buttons and the post's ⋯ menu (a scan holds them to
+  it); Count as read is a named radio group; the dictionary's Show / Hide
+  says whether it's open.
+- **The studio's words:** the Agentic hint says Blyg › **Client access**; a
+  card's hopper button says **Add to hopper…**; the hold-a-sentence menu's
+  "[[ Link" is **Copy [[id]]** (it copies the post's `[[id]]`); the avatar
+  buttons are **Upload avatar** and **Clear avatar**; and Download backup
+  carries the studio's beta note.
+- Not changed here: the desktop still refuses a `.mov`
+  (`crates/blyg-app/src/app/attach.rs`). `blyg_core::video_clips::quicktime`
+  is the rule it can use.
+
 ### Development
 - **The version check reads comparisons under any names.**
   `version_gates.rs` now also finds a function that orders versions it
@@ -316,6 +352,10 @@ What 0.38.0's user test found, before release.
   and `api::backup_url`; none was looked at on screen (the screen was
   locked) or run against a real studio's `PATCH /api/settings` or
   `/studio/backup`. Windows is checked only by its wording pass.
+- **Web app: the user-test fixes in a browser.** The `.mov` upload, the
+  Settings sheet's ask, the Tab trap, the kept focus and the hidden glyphs
+  are tested through the Rust models, source scans and the trap's oracle;
+  none was tried in a browser or with VoiceOver (the screen was locked).
 - **Web app: the reading screens in a browser.** Catch up, Signals, the
   Address book, Count as read, a post's Show / Hide / Site default and
   Linked from, and the Agentic prompt are tested through their Rust models

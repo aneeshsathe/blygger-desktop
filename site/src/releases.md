@@ -91,7 +91,27 @@ Notebook) and **Writing** (where you type to search after `[[`).
 - ⚙ Blyg has **Download backup**.
 
 **Fixed before release.** A user test of this release found these, and
-they're fixed:
+they're fixed.
+
+*The setup walk and Site Settings*
+
+- Skip, Save and finish, and Site Settings' Save write only what you changed,
+  so a setting changed elsewhere while they were open is no longer put back.
+- A `mailto:` link about you can be saved, as in the studio.
+- The setup walk works from the keyboard: Tab reaches every control, the
+  arrows choose within a group, space presses, and Return is Next. Tab also
+  reaches Site Settings' Mode and Writing choices, and leaves the links field
+  in both instead of typing spaces.
+- Esc asks before the walk throws away your changes, and Walk through
+  everything keeps them.
+- A failed save is read out at once, and a link that doesn't read takes you
+  back to its field.
+- The walk's offer comes back at the next sync if another message hid it,
+  until you open the walk or dismiss the offer.
+- Screen readers hear which step is current, each choice's hint, and the same
+  Mode question as Site Settings.
+
+*Elsewhere on the desktop*
 
 - **Help › Error Log…**: Tab reaches its buttons, **Export Error Log…**
   saves it to a file as the studio's does, and it hides more: tokens in
@@ -124,26 +144,22 @@ they're fixed:
 - Discarding a draft that fails says "Couldn't discard the draft", and the
   guide, the tour and Connect use the new names.
 
+*The web app*
+
+- A failed Settings save, and every other error, is said by a screen reader.
+- An iPhone video (`.mov`) uploads as the studio takes it: H.264 goes up as
+  MP4, and HEVC is refused with how to record one that works. `.mkv` and
+  `.3gp` are refused, as in the studio.
+- ⚙ Settings asks before a tap outside it or Esc loses your changes, keeps
+  Tab inside it, and keeps the focus after a dictionary change.
+- **Dictionary** shows only when your blyg has one.
+- Buttons are read by their words, not their symbols; Signals points to 👍
+  and 👎; the hold-a-sentence menu says **Copy [[id]]**, a card's hopper
+  button **Add to hopper…**, and the avatar buttons **Upload avatar** and
+  **Clear avatar**.
+
 The tour has a step for the studio's words: **Help › Burrow Tutorial**, or
 the What's new card after updating.
-
-**Fixed before release: the setup walk and Site Settings.**
-
-- Skip, Save and finish, and Site Settings' Save write only what you changed,
-  so a setting changed elsewhere while they were open is no longer put back.
-- A `mailto:` link about you can be saved, as in the studio.
-- The setup walk works from the keyboard: Tab reaches every control, the
-  arrows choose within a group, space presses, and Return is Next. Tab also
-  reaches Site Settings' Mode and Writing choices, and leaves the links field
-  in both instead of typing spaces.
-- Esc asks before the walk throws away your changes, and Walk through
-  everything keeps them.
-- A failed save is read out at once, and a link that doesn't read takes you
-  back to its field.
-- The walk's offer comes back at the next sync if another message hid it,
-  until you open the walk or dismiss the offer.
-- Screen readers hear which step is current, each choice's hint, and the same
-  Mode question as Site Settings.
 
 **Not checked on a screen.** Everything above passed the automated tests and
 the end-to-end tests against a local Blygger Studio 0.83. Nothing in this

@@ -10,9 +10,13 @@
 //! `inline`), and puts `![](url)` where the placeholder was, through the
 //! image path's `w_upload_answer`.
 //!
-//! Not here: the studio's QuickTime handling (an H.264 `.mov` sent renamed
-//! `.mp4`) needs the file read whole and its boxes walked; a `.mov` is
-//! refused with the way out instead, as the desktop refuses one.
+//! QuickTime (an iPhone's `.mov`) as the studio takes it
+//! (`clip-check.ts:94-106`): checked for clips on and its size from what
+//! the browser says, then (`{plan: "whole"}`) read whole and its boxes
+//! walked (`video_clips::quicktime`, `w_clip_quicktime`): H.264 goes up as
+//! `.mp4`, HEVC and the rest are refused in the studio's words. Only MP4,
+//! WebM and QuickTime are clips: Matroska or 3GP is refused, as the studio
+//! refuses it, even where its bytes would pass for WebM or MP4.
 
 use blyg_core::video_clips::{self, ClipSettings, Refusal};
 use serde_json::json;
@@ -22,7 +26,10 @@ use crate::Burrow;
 
 /// What the file picker offers: any image (one the blyg doesn't take is
 /// re-encoded, as before), and the clips the studio takes.
-const ACCEPT: &str = "image/*,video/mp4,video/webm";
+const ACCEPT: &str = "image/*,video/mp4,video/webm,video/quicktime,.mov";
+
+/// The clip types the studio takes as they are (`CLIP_TYPES`).
+const CLIP_TYPES: [&str; 2] = ["video/mp4", "video/webm"];
 
 /// The studio's own count: one decimal, none when it's whole.
 fn megabytes(size: f64) -> String {
@@ -37,6 +44,18 @@ fn refuse(why: String) -> String {
 impl Burrow {
     fn w_clip_settings(&self) -> ClipSettings {
         ClipSettings::from_settings(&self.w_settings()).unwrap_or_default()
+    }
+
+    /// A refusal in the studio's words.
+    fn clip_refusal(&self, name: &str, size: f64, r: Refusal) -> String {
+        match r {
+            Refusal::TooBig { mb } => refuse(format!(
+                "{name} is {} MB; clips may be at most {mb} MB. Trim it, or put it on a video \
+                 service like YouTube and link to it.",
+                megabytes(size)
+            )),
+            r => refuse(format!("{name} can't be attached: {}.", r.message())),
+        }
     }
 }
 
@@ -71,14 +90,12 @@ impl Burrow {
             .rsplit_once('.')
             .map(|(_, e)| e.to_ascii_lowercase())
             .unwrap_or_default();
-        if mime == "video/quicktime" || ext == "mov" {
-            return refuse(format!(
-                "{name} is a QuickTime file. Convert it to MP4 first, or put it on a video \
-                 service like YouTube and link to it."
-            ));
-        }
-        let said_clip = mime.starts_with("video/") || video_clips::mime_for_ext(&ext).is_some();
-        if !said_clip {
+        // The studio's `isQuickTime`: its type says so, or no type and a
+        // `.mov` name.
+        let quicktime = mime == "video/quicktime" || (mime.is_empty() && ext == "mov");
+        let said_clip = CLIP_TYPES.contains(&mime.as_str())
+            || (mime.is_empty() && video_clips::mime_for_ext(&ext).is_some());
+        if !said_clip && !quicktime {
             let kind = if !mime.is_empty() {
                 mime
             } else if !ext.is_empty() {
@@ -91,7 +108,25 @@ impl Burrow {
                  or WebM clips can."
             ));
         }
+        if !self.w_settings_read() {
+            return refuse(format!(
+                "{name} can't be attached yet: Settings are still loading. Try again in a moment."
+            ));
+        }
         let s = self.w_clip_settings();
+        if quicktime {
+            // Clips on and the size first, as the studio checks them; then
+            // the page reads the file whole for its codec.
+            let checked = match (s.mb, s.max) {
+                (None, None) => Err(Refusal::NotServed),
+                (_, Some(0)) => Err(Refusal::Off),
+                _ => video_clips::fits(size.max(0.0) as usize, 0, &s),
+            };
+            return match checked {
+                Ok(()) => json!({ "plan": "whole" }).to_string(),
+                Err(r) => self.clip_refusal(name, size, r),
+            };
+        }
         match video_clips::check_head(head, size.max(0.0) as usize, 0, &s) {
             Ok(mime) => json!({
                 "plan": "clip",
@@ -99,12 +134,22 @@ impl Burrow {
                 "ext": if mime == "video/webm" { "webm" } else { "mp4" },
             })
             .to_string(),
-            Err(Refusal::TooBig { mb }) => refuse(format!(
-                "{name} is {} MB; clips may be at most {mb} MB. Trim it, or put it on a video \
-                 service like YouTube and link to it.",
-                megabytes(size)
-            )),
-            Err(r) => refuse(format!("{name} can't be attached: {}.", r.message())),
+            Err(r) => self.clip_refusal(name, size, r),
+        }
+    }
+
+    /// A QuickTime file read whole (after `w_clip_plan` said `whole`):
+    /// `{plan: "clip", mime: "video/mp4", ext: "mp4"}` for H.264, or
+    /// `{plan: "refuse", why}`.
+    pub fn w_clip_quicktime(&self, name: &str, bytes: &[u8]) -> String {
+        let name = match name.trim() {
+            "" => "the file",
+            n => n,
+        };
+        let plan = video_clips::quicktime(bytes);
+        match plan.refusal(name) {
+            Some(why) => refuse(why),
+            None => json!({ "plan": "clip", "mime": "video/mp4", "ext": "mp4" }).to_string(),
         }
     }
 

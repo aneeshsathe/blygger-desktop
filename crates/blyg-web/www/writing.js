@@ -11,7 +11,7 @@
 // type, except the `@` list once you type an `@`.
 
 import { Pager, format_edit } from './pkg/blyg_web.js';
-import { $, $$, S, now, esc, persist, touched, toast, outcome, insertText, nonce, isPhone, MD } from './core.js';
+import { $, $$, S, now, esc, persist, touched, toast, outcome, insertText, nonce, isPhone, MD, trapTab } from './core.js';
 import { call, SITE } from './live.js';
 
 const W = {};
@@ -72,21 +72,31 @@ async function command(id, req, ok) {
 // ---------------------------------------------------------------- the sheet
 // One sheet for everything here: a bottom sheet on a phone, a panel over
 // the window on a desk.
-let back = null, savedSel = null, onClose = null;
+let back = null, savedSel = null, onClose = null, onAsk = null;
 function sheetEls() {
   let s = $('#w-sheet');
   if (!s) {
     document.body.insertAdjacentHTML('beforeend', `<div class="w-scrim" id="w-scrim" hidden></div>
       <div class="w-sheet" id="w-sheet" role="dialog" aria-modal="true" hidden></div>`);
     s = $('#w-sheet');
-    $('#w-scrim').addEventListener('click', () => closeSheet());
+    $('#w-scrim').addEventListener('click', () => tryClose());
     s.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSheet(); }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); tryClose(); }
+      else trapTab(e, s); // a modal keeps Tab inside (core.js `trapTab`)
     });
   }
   return s;
 }
-function openSheet(html, { label = '', close } = {}) {
+/** A scrim tap or Esc: the sheet's `ask` (a sheet with unsaved edits)
+    may hold it open and ask first; else it closes. */
+function tryClose() {
+  if (onAsk && onAsk()) return;
+  closeSheet();
+}
+/** `focus`: a selector for what takes the focus (else `[autofocus]`, else
+    the first field or button); `ask`: true when closing would lose
+    something, so a scrim tap or Esc asks first. */
+function openSheet(html, { label = '', close, focus, ask } = {}) {
   const s = sheetEls();
   if (s.hidden) {
     back = document.activeElement;
@@ -94,11 +104,12 @@ function openSheet(html, { label = '', close } = {}) {
     savedSel = back === ta ? [ta.selectionStart, ta.selectionEnd] : null;
   }
   onClose = close || null;
+  onAsk = ask || null;
   s.innerHTML = `<div class="w-grab"></div>${html}`;
   s.setAttribute('aria-label', label);
   s.hidden = false; $('#w-scrim').hidden = false;
   document.documentElement.classList.add('w-open');
-  const f = s.querySelector('[autofocus]') || s.querySelector('input, textarea, button');
+  const f = (focus && s.querySelector(focus)) || s.querySelector('[autofocus]') || s.querySelector('input, textarea, button');
   setTimeout(() => f?.focus({ preventScroll: true }), 60);
   return s;
 }
@@ -108,6 +119,7 @@ export function closeSheet({ refocus = true } = {}) {
   s.hidden = true; $('#w-scrim').hidden = true;
   s.innerHTML = '';
   document.documentElement.classList.remove('w-open');
+  onAsk = null;
   const c = onClose; onClose = null; c?.();
   if (!refocus) return;
   const ta = editor();
@@ -123,7 +135,7 @@ export function openPostMenu() {
   const m = J(S.B.w_post_menu());
   if (!m.items.length) { toast('Open a post first'); return; }
   const s = openSheet(`<h4>This post</h4><div class="w-list">${m.items.map((i) =>
-    `<button type="button" class="w-opt" data-act="${esc(i.act)}" ${i.on ? '' : 'disabled'}>${esc(i.label)}<small>${esc(i.sub)}</small></button>`).join('')}</div>`, { label: 'This post' });
+    `<button type="button" class="w-opt" data-act="${esc(i.act)}" ${i.on ? '' : 'disabled'}>${i.icon ? `<span class="w-ico" aria-hidden="true">${esc(i.icon)}</span>` : ''}${esc(i.label)}<small>${esc(i.sub)}</small></button>`).join('')}</div>`, { label: 'This post' });
   s.onclick = (e) => {
     const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
     const act = b.dataset.act;
@@ -172,7 +184,7 @@ export function pickImage() {
     clipboard is left to the textarea. A drop takes its first file, which
     goes up or is named with the reason it can't. */
 function mediaFrom(dt) {
-  return [...(dt?.files || [])].find((f) => /^(image|video)\//.test(f.type));
+  return [...(dt?.files || [])].find((f) => /^(image|video)\//.test(f.type) || (!f.type && /\.mov$/i.test(f.name)));
 }
 
 /** A picked, pasted or dropped file: an image asks for its alt text; anything
@@ -227,7 +239,14 @@ async function attachClip(file) {
   const sel = caretSel();
   let head = new Uint8Array(0);
   try { head = new Uint8Array(await file.slice(0, 64).arrayBuffer()); } catch { /* unreadable: the sniff refuses it */ }
-  const plan = J(S.B.w_clip_plan(file.type || '', file.name || '', file.size, head));
+  let plan = J(S.B.w_clip_plan(file.type || '', file.name || '', file.size, head));
+  if (plan.plan === 'whole') {
+    // QuickTime (an iPhone's .mov): its codec is in its boxes, often at
+    // the end, so it's read whole; H.264 goes up as .mp4.
+    let all = new Uint8Array(0);
+    try { all = new Uint8Array(await file.arrayBuffer()); } catch { /* unreadable: refused */ }
+    plan = J(S.B.w_clip_quicktime(file.name || '', all));
+  }
   if (plan.plan === 'refuse') { toast(esc(plan.why), 6000); return; }
   const begin = J(S.B.w_upload_begin());
   const id = placeUpload(sel, begin.placeholder);
@@ -416,7 +435,7 @@ async function showVersion(id, v, how, h) {
     ${how === 'diff'
       ? `<div class="w-diff">${S.B.w_version_diff(id, v)}</div><p class="w-muted"><del>struck</del> is in v${v} and not now; <ins>marked</ins> is new since.</p>`
       : '<iframe class="w-frame" title="The version as published" sandbox="allow-scripts allow-popups"></iframe>'}
-    <div class="w-row"><button type="button" data-x="back">‹ Versions</button><span class="w-flex"></span>${restore ? `<button type="button" data-x="restore">${esc(restore.label)}</button>` : ''}</div>`, { label: `Version ${v}` });
+    <div class="w-row"><button type="button" data-x="back"><span aria-hidden="true">‹</span> Versions</button><span class="w-flex"></span>${restore ? `<button type="button" data-x="restore">${esc(restore.label)}</button>` : ''}</div>`, { label: `Version ${v}` });
   if (how !== 'diff') $('.w-frame', s).srcdoc = S.B.w_version_page(id, v, nonce(), S.theme?.dark ?? false);
   s.onclick = (e) => {
     const m = e.target.closest('[data-how]');
@@ -449,7 +468,7 @@ function askPin(id, v, h) {
     <p>A pin is a promise: v${v} stays public at its own address forever, even if you edit or withdraw the post later. Others can quote it and fork it. You can't unpin.</p>
     <label class="w-lbl" for="w-pinw">Type <b>pin</b> to confirm</label>
     <input id="w-pinw" class="w-in" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="pin" autofocus>
-    <p class="w-err" id="w-pinerr" hidden></p>
+    <p class="w-err" id="w-pinerr" role="alert" hidden></p>
     <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="yes">Pin v${v}</button></div>`, { label: 'Pin' });
   const go = async () => {
     await flushed();
@@ -492,7 +511,7 @@ function showCopies(b, v, error) {
     <div class="w-list">${entries.length ? entries.map((e, i) => `<div class="w-row w-copy"><b>${esc(e.host)}</b><span class="w-flex w-muted" title="${esc(e.url)}">${esc(e.url)}</span><small>v${esc(String(e.version))}</small><button type="button" data-rm="${i}">Remove</button></div>`).join('') : '<p class="w-muted">None listed yet.</p>'}</div>
     <label class="w-lbl" for="w-curl">Add a copy: its https: address, and the version it was made from (blank: v${esc(String(b.current))})</label>
     <div class="w-row"><input id="w-curl" class="w-in w-flex" autocomplete="off" inputmode="url" placeholder="https://…"><input id="w-cver" class="w-in" style="width:4.5rem" autocomplete="off" placeholder="v${esc(String(b.current))}"></div>
-    ${error ? `<p class="w-err">${esc(error)}</p>` : ''}
+    ${error ? `<p class="w-err" role="alert">${esc(error)}</p>` : ''}
     <div class="w-row"><span class="w-flex"></span><button type="button" data-x="close">Close</button><button type="button" data-x="add" ${served ? '' : 'disabled'}>Add</button></div>`, { label: 'Copies elsewhere' });
   const put = async (remove, url, ver) => {
     const r = J(S.B.w_copies_put(b.path, JSON.stringify(entries), remove, url, ver, b.current, v.revision));
@@ -591,7 +610,7 @@ async function forkFlow(key, own, only) {
   const versions = only ? o.versions.filter((x) => x.version === only) : o.versions;
   const s = openSheet(`<h4>Fork a pinned version</h4>
     <p class="w-muted">A fork is a new draft of yours that starts as that pin's text, recorded as forked from it. It isn't a quote or a reply: it says where your text came from.</p>
-    <div class="w-list">${versions.map((x) => `<button type="button" class="w-opt" data-v="${x.version}">📌 v${x.version} · ${esc(x.when)}<small>${esc(x.note)}</small></button>`).join('')}</div>
+    <div class="w-list">${versions.map((x) => `<button type="button" class="w-opt" data-v="${x.version}"><span aria-hidden="true">📌</span> v${x.version} · ${esc(x.when)}<small>${esc(x.note)}</small></button>`).join('')}</div>
     <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button></div>`, { label: 'Fork' });
   s.onclick = async (e) => {
     if (e.target.closest('[data-x]')) { closeSheet(); return; }
@@ -612,7 +631,7 @@ export function openTk() {
   const t = J(S.B.w_tk_view());
   const s = openSheet(`<h4>✦ TK: text the blyg writes</h4>
     <p class="w-muted">Write <code>[TK]what to write here[/TK]</code> where you want generated text; the blyg's model fills it, and it's disclosed as generated when you publish.${t.live ? '' : ' The demo has no model: try it on your blyg.'}</p>
-    ${t.errors.length ? `<p class="w-err">${t.errors.map(esc).join('<br>')}</p>` : ''}
+    ${t.errors.length ? `<p class="w-err" role="alert">${t.errors.map(esc).join('<br>')}</p>` : ''}
     <div class="w-list">${t.scopes.length ? t.scopes.map((x) => `<div class="w-tk"><span>${esc(x.instruction)}${x.sources ? `<small>draws on ${x.sources} post${x.sources === 1 ? '' : 's'}</small>` : ''}</span>
       ${x.imported ? '<small>generated elsewhere</small>' : `<button type="button" data-gen="${x.index}" class="${x.done ? '' : 'pri'}">${x.done ? 'Regenerate' : 'Generate'}</button>`}</div>`).join('')
     : '<p class="w-muted">No TK scopes in this post yet.</p>'}</div>
@@ -811,7 +830,7 @@ export async function openSettings({ section, then } = {}) {
   const avatar = !has('avatarMediaId') ? '' : `<div class="w-avatar" id="ws-avatar">
       <span class="w-lbl">Avatar<small>PNG, JPEG, GIF, WebP or SVG. It's public: it's on your pages and in blyg.json.</small></span>
       <div class="w-row"><span id="ws-avatarNow" class="w-muted">${f.avatarMediaId ? 'An avatar is set' : 'None'}</span><span class="w-flex"></span>
-      ${live() ? '<button type="button" data-x="avatar">Upload…</button>' : ''}<button type="button" data-x="noavatar" ${f.avatarMediaId ? '' : 'hidden'}>Remove</button></div>
+      ${live() ? '<button type="button" data-x="avatar">Upload avatar</button>' : ''}<button type="button" data-x="noavatar" ${f.avatarMediaId ? '' : 'hidden'}>Clear avatar</button></div>
     </div>`;
   let avatarId = f.avatarMediaId;
   // The main menu's threads, in order (moved and removed here, saved with the rest).
@@ -882,18 +901,36 @@ export async function openSettings({ section, then } = {}) {
       ${ch.extensions.map(([n, l, d]) => `<label class="w-check"><input type="checkbox" data-ext="${esc(n)}" ${f.extensions.includes(n) ? 'checked' : ''}> <span>${esc(l)}${d ? `<small>${esc(d)}</small>` : ''}</span></label>`).join('')}`,
   };
   const body = sheet.sections.map((sec) => `<section class="w-sec" id="ws-sec-${esc(sec.id)}"><h5>${esc(sec.title)}</h5>
-    ${sec.cards.map((c) => (c.title === sec.title ? `<div class="w-card" id="ws-card-${esc(c.id)}">` : `<fieldset class="w-fs" id="ws-card-${esc(c.id)}"><legend>${esc(c.title)}</legend>`) + (CARDS[c.id]?.() ?? '') + (c.title === sec.title ? '</div>' : '</fieldset>')).join('')}
+    ${sec.cards.map((c) => (c.title === sec.title ? `<div class="w-card" id="ws-card-${esc(c.id)}" tabindex="-1">` : `<fieldset class="w-fs" id="ws-card-${esc(c.id)}" tabindex="-1"><legend>${esc(c.title)}</legend>`) + (CARDS[c.id]?.() ?? '') + (c.title === sec.title ? '</div>' : '</fieldset>')).join('')}
   </section>`).join('');
   const s = openSheet(`<h4>⚙ Your blyg</h4>
     <p class="w-muted">${live() ? 'Your blyg’s settings, as the studio has them. Saved to the blyg when you press Save; the dictionary saves as you change it.' : 'The demo’s pretend blyg: kept in this page only.'}</p>
     <form class="w-form" id="ws-form">${body}</form>
-    <p class="w-err" id="ws-err" hidden></p>
-    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, { label: 'Settings', close: then });
+    <p class="w-err" id="ws-err" role="alert" hidden></p>
+    <div class="w-ask" id="ws-ask" role="alertdialog" aria-labelledby="ws-askq" hidden><p id="ws-askq">Discard your changes to these settings?</p>
+      <div class="w-row"><span class="w-flex"></span><button type="button" data-x="keep">Keep editing</button><button type="button" class="danger" data-x="discard">Discard changes</button></div></div>
+    <div class="w-row"><span class="w-flex"></span><button type="button" data-x="no">Cancel</button><button type="button" class="pri" data-x="save">Save</button></div>`, {
+    label: 'Settings', close: then,
+    // --- ut 0.38 --- opened on the dictionary, its card takes the focus.
+    focus: section === 'dictionary' ? '#ws-card-dictionary' : null,
+    // A scrim tap or Esc with unsaved edits asks first (Cancel is asked for).
+    ask: () => S.B.w_settings_changed(JSON.stringify(formNow())) && askDiscard(),
+  });
+  const askDiscard = () => {
+    const a = $('#ws-ask', s);
+    if (!a) return false;
+    if (!a.hidden) { keepEditing(); return true; } // Esc again: back to the form
+    a.hidden = false;
+    $('[data-x="keep"]', a).focus({ preventScroll: true });
+    return true;
+  };
+  const keepEditing = () => { const a = $('#ws-ask', s); if (a) a.hidden = true; $('#ws-form', s)?.querySelector('input, select, textarea')?.focus({ preventScroll: true }); };
   if (section === 'housekeeping') $('#ws-quoteRefresh', s)?.closest('fieldset')?.scrollIntoView({ block: 'start' });
   else if (section === 'dictionary') $('#ws-card-dictionary', s)?.scrollIntoView({ block: 'start' }); // --- web reading --- Blyg › Dictionary
   if ($('#ws-dict', s)) drawDictionary();
   const val = (id) => $(`#ws-${id}`)?.value;
-  const save = async () => {
+  /** What the sheet holds now, as Save sends it to Burrow. */
+  const formNow = () => {
     const form = {
       siteTitle: val('siteTitle'), authorName: val('authorName'), authorBio: val('authorBio'),
       authorUrl: val('authorUrl'), siteUrl: val('siteUrl'), timezone: val('timezone'),
@@ -914,7 +951,10 @@ export async function openSettings({ section, then } = {}) {
     for (const k of ['updateFeedUrl', 'videoClipMb', 'videoClipsMax', 'frontPage', 'postsPath', 'theme', 'font', 'linksExternal', 'aiModelTk', 'aiStylePrompt', 'aiModelChangelog', 'changelogSummaryPrompt', 'aiModelClassify', 'aiModelHelpers', 'aiModelFeed']) { const v = val(k); if (v !== undefined) form[k] = v; }
     if (menuThreads) form.linksThreads = menuThreads;
     if ($('[data-ext]', s)) form.extensions = $$('[data-ext]', s).filter((b) => b.checked).map((b) => b.dataset.ext);
-    const r = J(S.B.w_settings_save(JSON.stringify(form)));
+    return form;
+  };
+  const save = async () => {
+    const r = J(S.B.w_settings_save(JSON.stringify(formNow())));
     const err = $('#ws-err');
     if (r.error) { err.textContent = r.error.text; err.hidden = false; return; }
     if (r.nothing) { closeSheet(); toast(esc(r.nothing)); return; }
@@ -969,6 +1009,8 @@ export async function openSettings({ section, then } = {}) {
     const x = e.target.closest('[data-x]');
     if (!x) return;
     if (x.dataset.x === 'save') save();
+    else if (x.dataset.x === 'keep') keepEditing();
+    else if (x.dataset.x === 'discard') closeSheet();
     else if (x.dataset.x === 'avatar') uploadAvatar();
     else if (x.dataset.x === 'noavatar') setAvatar('', 'None: removed when you press Save');
     else closeSheet();
@@ -979,14 +1021,14 @@ export async function openSettings({ section, then } = {}) {
 // spellchecking accepts, saved at once, apart from Save (the studio's
 // dictionary card, src/ui/dictionary.tsx). Changes go from the revision
 // last read; another device's change first is read and made once more.
-async function drawDictionary() {
+async function drawDictionary({ focus } = {}) {
   const host = $('#ws-dict');
   if (!host) return;
   let d = J(S.B.w_dictionary_card());
   if (!d.known) {
     const r = await call('GET', '/api/dictionary');
     const o = J(S.B.w_dictionary_set(r.status, r.body));
-    if (o.error) { host.innerHTML = `<p class="w-muted">The dictionary didn’t load: ${esc(o.error.text || o.error.message || '')}</p>`; return; }
+    if (o.error) { host.innerHTML = `<p class="w-err" role="alert">The dictionary didn’t load: ${esc(o.error.text || o.error.message || '')}</p>`; return; }
     d = J(S.B.w_dictionary_card());
   }
   if (!$('#ws-dict')) return;
@@ -994,11 +1036,24 @@ async function drawDictionary() {
     ${d.writable ? `<div class="w-row"><input id="ws-dictWord" class="w-in" aria-label="Add words to the dictionary" placeholder="Add a word (or several)" autocomplete="off" spellcheck="false"><button type="button" data-dict="add">Add</button></div>` : ''}
     ${d.words.length ? `<ul class="w-dict">${d.words.map((w) => `<li>${esc(w)}${d.writable ? ` <button type="button" class="w-link" data-dict="remove" data-word="${esc(w)}" aria-label="Remove ${esc(w)}">Remove</button>` : ''}</li>`).join('')}</ul>` : '<p class="w-muted">You haven’t added any words yet.</p>'}
     ${d.sets.length ? `<ul class="w-dict">${d.sets.map((x) => `<li><strong>${esc(x.source)}</strong> <span class="w-muted">${x.count.toLocaleString()} words</span>
-      <button type="button" class="w-link" data-dict="show" data-source="${esc(x.source)}">Show</button>${d.writable ? ` <button type="button" class="w-link" data-dict="drop" data-source="${esc(x.source)}" data-count="${x.count}">Remove</button>` : ''}
+      <button type="button" class="w-link" data-dict="show" data-source="${esc(x.source)}" aria-expanded="false">Show</button>${d.writable ? ` <button type="button" class="w-link" data-dict="drop" data-source="${esc(x.source)}" data-count="${x.count}">Remove</button>` : ''}
       <p class="w-muted" data-list="${esc(x.source)}" hidden>${esc(x.words.join(', '))}</p></li>`).join('')}</ul>` : ''}`;
-  $('#ws-dictWord')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); dictionaryEdit({ add: e.target.value }); } });
+  $('#ws-dictWord')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); dictionaryEdit({ add: e.target.value }, { focus: '#ws-dictWord' }); } });
+  // --- ut 0.38 --- the redraw dropped the focus: it goes back where it was
+  // (the field after Add), or on (the next word's Remove), else the card.
+  if (focus) ($(focus, host) || $('#ws-dictWord') || $('#ws-card-dictionary'))?.focus({ preventScroll: true });
 }
-async function dictionaryEdit(edit) {
+/** A selector for the Remove after `b` (the one before it when `b` is the
+    last), which the focus goes to once `b`'s word is gone. */
+function nextRemove(b) {
+  const all = $$(`[data-dict="${b.dataset.dict}"]`);
+  const i = all.indexOf(b);
+  const to = all[i + 1] || all[i - 1];
+  if (!to) return '#ws-dictWord';
+  const key = to.dataset.word !== undefined ? 'word' : 'source';
+  return `[data-dict="${to.dataset.dict}"][data-${key}="${CSS.escape(to.dataset[key])}"]`;
+}
+async function dictionaryEdit(edit, { focus } = {}) {
   for (let attempt = 0; attempt < 2; attempt++) {
     const r = J(S.B.w_dictionary_edit(JSON.stringify(edit)));
     if (r.error) { toast(esc(r.error.text), 4200); return; }
@@ -1012,16 +1067,16 @@ async function dictionaryEdit(edit) {
     if (o.error) toast(esc(o.error.text || o.error.message || 'The blyg refused it'), 4200);
     break;
   }
-  drawDictionary();
+  drawDictionary({ focus });
 }
 function dictionaryClick(e) {
   const b = e.target.closest('[data-dict]');
   if (!b) return;
   const what = b.dataset.dict;
-  if (what === 'add') dictionaryEdit({ add: $('#ws-dictWord')?.value || '' });
-  else if (what === 'remove') dictionaryEdit({ remove: b.dataset.word });
-  else if (what === 'show') { const l = $(`[data-list="${CSS.escape(b.dataset.source)}"]`); if (l) { l.hidden = !l.hidden; b.textContent = l.hidden ? 'Show' : 'Hide'; } }
-  else if (what === 'drop' && window.confirm(`Remove the ${b.dataset.source} words? ${(+b.dataset.count).toLocaleString()} words leave the dictionary. Whatever installed them may add them again.`)) dictionaryEdit({ drop: b.dataset.source });
+  if (what === 'add') dictionaryEdit({ add: $('#ws-dictWord')?.value || '' }, { focus: '#ws-dictWord' });
+  else if (what === 'remove') dictionaryEdit({ remove: b.dataset.word }, { focus: nextRemove(b) });
+  else if (what === 'show') { const l = $(`[data-list="${CSS.escape(b.dataset.source)}"]`); if (l) { l.hidden = !l.hidden; b.textContent = l.hidden ? 'Show' : 'Hide'; b.setAttribute('aria-expanded', String(!l.hidden)); } }
+  else if (what === 'drop' && window.confirm(`Remove the ${b.dataset.source} words? ${(+b.dataset.count).toLocaleString()} words leave the dictionary. Whatever installed them may add them again.`)) dictionaryEdit({ drop: b.dataset.source }, { focus: nextRemove(b) });
 }
 
 // ---------------------------------------------------------------- contacts and the @ list

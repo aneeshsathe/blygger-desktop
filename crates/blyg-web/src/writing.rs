@@ -783,6 +783,25 @@ impl Burrow {
         }
     }
 
+    /// --- ut 0.38 --- A setting saved by another screen (Responses'
+    /// accept switch, Count as read): the blyg's answer, whole or in part,
+    /// goes into the sheet's copy, so it neither shows nor sends the old
+    /// value. Nothing to follow before the settings are read.
+    pub(crate) fn w_settings_follow(&mut self, answer: &Value) {
+        if let (Some(cur), Some(new)) = (self.writing.settings.as_mut(), answer.as_object())
+            && let Some(cur) = cur.as_object_mut()
+        {
+            for (k, v) in new {
+                cur.insert(k.clone(), v.clone());
+            }
+        }
+    }
+
+    /// Whether the blyg's settings have been read (the demo's always are).
+    pub(crate) fn w_settings_read(&self) -> bool {
+        self.writing.settings.is_some() || !self.is_live()
+    }
+
     fn w_setting_str(&self, k: &str) -> String {
         self.writing
             .settings
@@ -1012,6 +1031,20 @@ impl Burrow {
             path: "/api/settings".into(),
             body: Some(Value::Object(patch)),
         })
+    }
+
+    /// --- ut 0.38 --- Whether the sheet's form holds a change Save would
+    /// send (or one that doesn't read, which isn't to be lost either): a
+    /// scrim tap or Esc asks first then. Changes nothing.
+    pub fn w_settings_changed(&self, form_json: &str) -> bool {
+        let Ok(form) = serde_json::from_str::<Value>(form_json) else {
+            return true;
+        };
+        let cur = self.w_settings();
+        match (settings_patch(&cur, &form), self.w_site_patch(&cur, &form)) {
+            (Ok(a), Ok(b)) => !a.is_empty() || !b.is_empty(),
+            _ => true,
+        }
     }
 
     /// The blyg's answer to the save: the stored settings.
@@ -1910,14 +1943,17 @@ impl Burrow {
 
     // ------------------------------------------------------------ the ⋯ menu
 
-    /// What the open post's ⋯ menu offers, in order.
+    /// What the open post's ⋯ menu offers, in order: `{act, icon, label,
+    /// sub, on}`, the glyph (`icon`) apart from the words.
     pub fn w_post_menu(&self) -> String {
         let Some(it) = self.current_item() else {
             return json(&json!({ "items": [] }));
         };
         let mut items: Vec<Value> = vec![];
-        let mut add = |act: &str, label: &str, sub: String, on: bool| {
-            items.push(json!({ "act": act, "label": label, "sub": sub, "on": on }));
+        // The glyph apart from the words: only the words are spoken.
+        let mut add = |act: &str, glyph_label: &str, sub: String, on: bool| {
+            let (icon, label) = glyph_label.split_once("  ").unwrap_or(("", glyph_label));
+            items.push(json!({ "act": act, "icon": icon, "label": label, "sub": sub, "on": on }));
         };
         let tk = blyg_render::parse_scopes(&it.content_md).0.len();
         add(

@@ -48,7 +48,7 @@ function screen() {
   const sum = c.summary;
   const summary = !sum.offered ? '' : sum.state === 'done'
     ? `<div class="wr-card cu-summary" data-generated="helper"><div class="wr-h">AI summary</div><p>${esc(sum.text)}</p><small class="wr-muted">${esc(sum.foot)}</small></div>`
-    : `${sum.state === 'failed' ? `<p class="bad">${esc(sum.text)}</p>` : ''}<div class="wr-acts"><button type="button" class="wr-btn" data-cu-sum ${s.busy ? 'disabled' : ''}>${s.busy ? 'Summarizing…' : 'Summarize'}</button></div>`;
+    : `${sum.state === 'failed' ? `<p class="bad" role="alert">${esc(sum.text)}</p>` : ''}<div class="wr-acts"><button type="button" class="wr-btn" data-cu-sum ${s.busy ? 'disabled' : ''}>${s.busy ? 'Summarizing…' : 'Summarize'}</button></div>`;
   const card = (e) => {
     const body = e.kind === 'own' ? (e.html.trim() ? `<div class="item-content cu-body">${e.html}</div>` : '<p class="wr-muted">Only quotes, no words of its own.</p>')
       : e.kind === 'cited' ? `<p class="cu-cited"><small class="wr-muted">What the quoting post cited</small><br>${esc(e.text)}</p>`

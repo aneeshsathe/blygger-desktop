@@ -17,7 +17,7 @@
 // as a sheet). Both layouts also list them on the Blyg tab (hub.js).
 
 import { Pager } from './pkg/blyg_web.js';
-import { $, $$, S, esc, now, persist, toast, isPhone, pref, finishPublish, publishedToast, outcome, leaveList, fillDone } from './core.js';
+import { $, $$, S, esc, now, persist, toast, isPhone, pref, finishPublish, publishedToast, outcome, leaveList, fillDone, trapTab } from './core.js';
 import { call } from './live.js';
 import { KEYS, kbd } from './keys.js'; // --- web-agentic ---
 
@@ -146,14 +146,14 @@ function sourcesHtml(d, { manage = true } = {}) {
     return `<button type="button" class="wr-src${r.on ? ' on' : ''}" data-src="${esc(r.key)}" aria-pressed="${r.on}">${icon}<span class="wr-l">${esc(r.label)}${r.note ? `<small class="${/trouble/i.test(r.note) ? 'bad' : ''}">${esc(r.note)}</small>` : ''}</span>${mark}</button>`;
   }).join('');
   return `${manage ? `<div class="wr-more" role="toolbar" aria-label="Subscriptions and more">
-      <button type="button" class="pri" data-go="subscribe">＋ Subscribe</button>
-      <button type="button" data-go="subs">☷ Subscriptions</button>
-      <button type="button" data-go="mentions">↩ Responses</button>
-      <button type="button" data-go="hoppers">⊕ Hoppers</button>
-      <button type="button" data-go="peek-url">⌕ Peek</button>
-      <button type="button" data-go="history">⟲ History</button>
-      <button type="button" data-go="reading">⚙ Reading</button>
-      ${markAllOffered() ? '<button type="button" data-go="markall" title="Mark every post here read (⌃⌥A)">✓ Mark all read…</button>' : ''}
+      <button type="button" class="pri" data-go="subscribe"><span aria-hidden="true">＋</span> Subscribe</button>
+      <button type="button" data-go="subs"><span aria-hidden="true">☷</span> Subscriptions</button>
+      <button type="button" data-go="mentions"><span aria-hidden="true">↩</span> Responses</button>
+      <button type="button" data-go="hoppers"><span aria-hidden="true">⊕</span> Hoppers</button>
+      <button type="button" data-go="peek-url"><span aria-hidden="true">⌕</span> Peek</button>
+      <button type="button" data-go="history"><span aria-hidden="true">⟲</span> History</button>
+      <button type="button" data-go="reading"><span aria-hidden="true">⚙</span> Reading</button>
+      ${markAllOffered() ? '<button type="button" data-go="markall" title="Mark every post here read (⌃⌥A)"><span aria-hidden="true">✓</span> Mark all read…</button>' : ''}
     </div>` : ''}
     <div class="wr-lens" role="group" aria-label="Lens">${lens('all', 'All')}${lens('thread', 'Threads')}${lens('fragment', 'Fragments')}</div>
     ${rows}`;
@@ -460,7 +460,7 @@ const SCREENS = {
         </div>` : ''}</div>`;
     }).join('');
     return `<div class="wr-acts top">
-        <button type="button" class="wr-btn pri" data-go="subscribe">＋ Subscribe</button>
+        <button type="button" class="wr-btn pri" data-go="subscribe"><span aria-hidden="true">＋</span> Subscribe</button>
         <button type="button" class="wr-btn" data-poll>Resync all feeds</button>
         <button type="button" class="wr-btn" data-opml-in>Import OPML…</button>
         <button type="button" class="wr-btn" data-opml-out>Export OPML</button></div>
@@ -567,7 +567,7 @@ const SCREENS = {
   opml() {
     const o = screen.opml;
     if (!o) return '';
-    if (o.error) return `<p class="bad">${esc(o.error)}</p>`;
+    if (o.error) return `<p class="bad" role="alert">${esc(o.error)}</p>`;
     const fresh = o.feeds.filter((f) => !f.followed);
     const picked = screen.picked ?? new Set(fresh.map((f) => f.url));
     screen.picked = picked;
@@ -1086,7 +1086,10 @@ export function initWebReading() {
     if (stack.length) goBack(); else closePanel();
   }, true);
   // Keys typed in the panel belong to it, not to the window's shortcuts.
-  p.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
+  p.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') e.stopPropagation();
+    trapTab(e, $('.wr-box', p)); // --- ut 0.38 --- a modal keeps Tab inside (core.js `trapTab`)
+  });
   $('#wr-opml-file').addEventListener('change', async (e) => {
     const f = e.target.files?.[0];
     e.target.value = '';
@@ -1149,7 +1152,7 @@ function cardHtml(c, small = false) {
     ${!small && c.summary ? `<p class="ag-sum ag-gen">${esc(c.summary)}</p>` : ''}
     ${!small && c.excerpt ? `<p class="ag-ex">${esc(c.excerpt)}</p>` : ''}
     ${!small && c.reason ? `<p class="ag-why ag-gen">${esc(c.reason)}</p>` : ''}
-    ${c.subscribe ? `<div class="ag-acts"><button type="button" class="ag-btn" data-ag-sub="${esc(c.subscribe)}" title="Preview it, then follow it (${esc(KEYS.subscribeBlyg)})">＋ Subscribe…</button></div>` : ''}
+    ${c.subscribe ? `<div class="ag-acts"><button type="button" class="ag-btn" data-ag-sub="${esc(c.subscribe)}" title="Preview it, then follow it (${esc(KEYS.subscribeBlyg)})"><span aria-hidden="true">＋</span> Subscribe…</button></div>` : ''}
     ${c.also?.length ? `<div class="ag-also">${c.also.map((a) => cardHtml(a, true)).join('')}</div>` : ''}
   </div>`;
 }
@@ -1165,7 +1168,7 @@ function html(v) {
     return `<div class="ag-edition ag-none">
       <p class="ag-empty">${esc(v.empty)}</p>
       ${regenHtml(v.regenerate)}
-      ${v.settings ? '<div class="ag-acts"><button type="button" class="ag-btn" data-ag-settings>✦ Agentic feed settings…</button></div>' : ''}
+      ${v.settings ? '<div class="ag-acts"><button type="button" class="ag-btn" data-ag-settings><span aria-hidden="true">✦</span> Agentic feed settings…</button></div>' : ''}
       ${v.error ? `<p class="ag-failed">${esc(v.error)}</p>` : ''}
     </div>`;
   }

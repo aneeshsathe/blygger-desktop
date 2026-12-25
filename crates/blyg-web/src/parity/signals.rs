@@ -30,20 +30,31 @@ use crate::{Burrow, json};
 /// A page, as the studio asks for it.
 const PAGE: u32 = 50;
 
-/// The studio's tabs: (key, label, the empty list's words).
+/// The studio's tabs: (key, label, the empty list's words). The studio
+/// points to its trend arrows; the web marks a post with 👍 and 👎 in the
+/// reader (`web-reading.js`, "More like this", "Less like this"), so the
+/// words name those.
 const VIEWS: [(&str, &str, &str); 3] = [
     (
         "liked",
         "More like this",
-        "Nothing marked more like this yet. Use the trend arrows on reading entries.",
+        "Nothing marked more like this yet. Use More like this (👍) on a post you’re reading.",
     ),
     (
         "disliked",
         "Less like this",
-        "Nothing marked less like this yet. Use the trend arrows on reading entries.",
+        "Nothing marked less like this yet. Use Less like this (👎) on a post you’re reading.",
     ),
     ("activity", "Activity", "No activity yet."),
 ];
+
+/// The words of an empty list in the tab `view`.
+pub fn empty_for(view: &str) -> &'static str {
+    VIEWS
+        .iter()
+        .find(|(k, ..)| *k == view)
+        .map_or("", |(.., e)| e)
+}
 
 /// The studio's note over the tabs.
 pub const NOTE: &str = "A private record of what you marked more or less like this, collected in \
@@ -248,11 +259,7 @@ impl Burrow {
         if !self.sig_served() {
             return json(&base("unsupported"));
         }
-        let empty = VIEWS
-            .iter()
-            .find(|(k, _, _)| *k == view)
-            .map(|(_, _, e)| *e)
-            .unwrap_or("");
+        let empty = empty_for(view);
         let (rows, next, failed): (Vec<Row>, bool, Option<String>) = if view == "activity" {
             match &s.activity {
                 None => return json(&base("loading")),

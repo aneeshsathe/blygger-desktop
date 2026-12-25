@@ -306,3 +306,100 @@ fn thumbs_are_more_or_less_like_this() {
     assert_eq!(K::ThumbDown.label(), "less like this");
     assert_eq!(K::ThumbClear.label(), "cleared more / less like this");
 }
+
+/// A box: its 32-bit size, its type, its body.
+fn qt_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+    let mut b = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+    b.extend_from_slice(kind);
+    b.extend_from_slice(body);
+    b
+}
+
+/// A QuickTime file as an iPhone writes one: `ftyp qt  `, the media data,
+/// then `moov` with one track of `handler` whose first sample entry is
+/// `codec` (the studio's `videoCodec` walk: moov → trak → mdia → minf →
+/// stbl → stsd).
+fn quicktime(handler: &[u8; 4], codec: &[u8; 4]) -> Vec<u8> {
+    let mut hdlr = vec![0u8; 8]; // version, flags, pre-defined
+    hdlr.extend_from_slice(handler);
+    hdlr.extend_from_slice(&[0u8; 12]);
+    let mut stsd = vec![0, 0, 0, 0, 0, 0, 0, 1]; // full box, one entry
+    stsd.extend_from_slice(&qt_box(codec, &[0u8; 8]));
+    let stbl = qt_box(b"stbl", &qt_box(b"stsd", &stsd));
+    // QuickTime's minf carries a data handler too ('alis'): not the track's.
+    let mut dhdlr = vec![0u8; 8];
+    dhdlr.extend_from_slice(b"alis");
+    let minf = qt_box(b"minf", &[qt_box(b"hdlr", &dhdlr), stbl].concat());
+    let mdia = qt_box(b"mdia", &[qt_box(b"hdlr", &hdlr), minf].concat());
+    let moov = qt_box(b"moov", &qt_box(b"trak", &mdia));
+    // The codec's name in the media data must not fool the walk.
+    let mdat = qt_box(b"mdat", b"hvc1hvc1avc1");
+    [qt_box(b"ftyp", b"qt  \0\0\0\0qt  "), mdat, moov].concat()
+}
+
+#[test]
+fn a_quicktime_clips_codec_is_read_from_its_boxes() {
+    assert_eq!(
+        video_clips::video_codec(&quicktime(b"vide", b"avc1")).as_deref(),
+        Some("avc1")
+    );
+    assert_eq!(
+        video_clips::video_codec(&quicktime(b"vide", b"hvc1")).as_deref(),
+        Some("hvc1")
+    );
+    // A sound track's entry is not the video's codec.
+    assert_eq!(video_clips::video_codec(&quicktime(b"soun", b"mp4a")), None);
+    // Boxes that don't add up say nothing.
+    let mut cut = quicktime(b"vide", b"avc1");
+    cut.truncate(cut.len() - 10);
+    assert_eq!(video_clips::video_codec(&cut), None);
+    assert_eq!(video_clips::video_codec(&[0, 0, 0, 4]), None);
+    assert_eq!(video_clips::video_codec(&[]), None);
+}
+
+#[test]
+fn an_h264_quicktime_goes_up_as_mp4_and_hevc_is_refused() {
+    use video_clips::QuickTime;
+    assert_eq!(
+        video_clips::quicktime(&quicktime(b"vide", b"avc1")),
+        QuickTime::Mp4
+    );
+    assert_eq!(
+        video_clips::quicktime(&quicktime(b"vide", b"avc3")),
+        QuickTime::Mp4
+    );
+    assert_eq!(
+        video_clips::quicktime(&quicktime(b"vide", b"hev1")),
+        QuickTime::Hevc
+    );
+    assert_eq!(
+        video_clips::quicktime(&quicktime(b"vide", b"ap4h")),
+        QuickTime::Unreadable(Some("ap4h".into()))
+    );
+    assert_eq!(
+        video_clips::quicktime(b"nonsense"),
+        QuickTime::Unreadable(None)
+    );
+    // The studio's words (`clip-check.ts`).
+    assert_eq!(
+        QuickTime::Hevc.refusal("IMG_0001.MOV").unwrap(),
+        "IMG_0001.MOV is HEVC (\"High Efficiency\") video, which most browsers outside \
+         Safari can't play. Record with Camera → Formats → Most Compatible, or convert it \
+         to MP4 first."
+    );
+    assert_eq!(
+        QuickTime::Unreadable(Some("ap4h".into()))
+            .refusal("a.mov")
+            .unwrap(),
+        "a.mov is a QuickTime file whose video the studio can't read (ap4h). Convert it to \
+         MP4 first."
+    );
+    assert_eq!(
+        QuickTime::Unreadable(None).refusal("a.mov").unwrap(),
+        "a.mov is a QuickTime file whose video the studio can't read. Convert it to MP4 first."
+    );
+    assert_eq!(QuickTime::Mp4.refusal("a.mov"), None);
+    // Its new name: `.mov` (any case) becomes `.mp4`.
+    assert_eq!(video_clips::mp4_name("IMG_0001.MOV"), "IMG_0001.mp4");
+    assert_eq!(video_clips::mp4_name("walk"), "walk.mp4");
+}

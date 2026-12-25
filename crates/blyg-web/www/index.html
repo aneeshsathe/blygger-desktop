@@ -74,7 +74,7 @@
       <span class="seg views" role="tablist" aria-label="View">
         <button type="button" role="tab" data-view="posts" class="on" title="Posts (⌃1)">Posts</button>
         <button type="button" role="tab" data-view="reading" title="Reading (⌃2)">Reading <b id="d-unread"></b></button>
-        <button type="button" role="tab" data-view="blyg" title="Your blyg: settings, mentions, hoppers, subscriptions, theme (⌃3)">⚙ Blyg</button>
+        <button type="button" role="tab" data-view="blyg" title="Your blyg: settings, mentions, hoppers, subscriptions, theme (⌃3)"><span aria-hidden="true">⚙</span> Blyg</button>
       </span>
       <span class="glass" aria-hidden="true">⌕</span>
       <input id="omni" placeholder="Search or start writing…" autocomplete="off" spellcheck="false" aria-label="Search or start writing">
@@ -101,14 +101,14 @@
       <div class="list rlist" id="d-stream" aria-label="What you read"></div>
       <div class="rpane" id="d-rpane">
         <div class="ractions" id="d-ractions" hidden>
-          <button type="button" data-ra="quote" title="A new thread quoting this post">❝ Quote</button>
-          <button type="button" data-ra="reply" title="A stub replying to this post. Select a passage first to quote only that.">↩ Reply</button>
-          <button type="button" data-ra="unread" title="Mark unread">● Unread</button>
-          <!-- web-writing --><button type="button" id="d-wfork" title="Fork a pinned version into a new draft of yours">⑂ Fork</button><!-- end web-writing -->
+          <button type="button" data-ra="quote" title="A new thread quoting this post"><span aria-hidden="true">❝</span> Quote</button>
+          <button type="button" data-ra="reply" title="A stub replying to this post. Select a passage first to quote only that."><span aria-hidden="true">↩</span> Reply</button>
+          <button type="button" data-ra="unread" title="Mark unread"><span aria-hidden="true">●</span> Unread</button>
+          <!-- web-writing --><button type="button" id="d-wfork" title="Fork a pinned version into a new draft of yours"><span aria-hidden="true">⑂</span> Fork</button><!-- end web-writing -->
           <!-- The less common keepers, behind one button (as the desktop app). -->
-          <span class="ra-more"><button type="button" id="d-moreRA" aria-haspopup="menu" aria-expanded="false" aria-controls="d-moreMenu" title="Add to hopper, save, copy [[id]]">⋯ More</button><span class="ra-menu" id="d-moreMenu" role="menu" hidden>
-            <button type="button" role="menuitem" data-ra="hopper" title="Add it to a hopper">⊕ Add to hopper…</button>
-            <button type="button" role="menuitem" data-ra="shelf" id="d-shelfRA" aria-pressed="false" title="Keep it in Saved">+ Save</button>
+          <span class="ra-more"><button type="button" id="d-moreRA" aria-haspopup="menu" aria-expanded="false" aria-controls="d-moreMenu" title="Add to hopper, save, copy [[id]]"><span aria-hidden="true">⋯</span> More</button><span class="ra-menu" id="d-moreMenu" role="menu" hidden>
+            <button type="button" role="menuitem" data-ra="hopper" title="Add it to a hopper"><span aria-hidden="true">⊕</span> Add to hopper…</button>
+            <button type="button" role="menuitem" data-ra="shelf" id="d-shelfRA" aria-pressed="false" title="Keep it in Saved"><span aria-hidden="true">+</span> Save</button>
             <button type="button" role="menuitem" data-ra="link" title="Copy its [[id]], to link it from a post">Copy [[id]]</button>
           </span></span>
           <span class="flex"></span>
@@ -118,7 +118,7 @@
           <button type="button" data-ra="bigger" aria-label="Larger text">A+</button>
         </div>
         <div class="rscroll"><article class="post" id="d-post"><p class="muted">Pick a post to read it. Hold a sentence to quote, reply to or link just that passage.</p></article></div>
-        <div class="pmenu" id="d-pmenu" role="menu"><button type="button" data-pm="quote">❝ Quote</button><button type="button" data-pm="reply">↩ Reply to this</button><button type="button" data-pm="link">[[ Link</button></div>
+        <div class="pmenu" id="d-pmenu" role="menu"><button type="button" data-pm="quote"><span aria-hidden="true">❝</span> Quote</button><button type="button" data-pm="reply"><span aria-hidden="true">↩</span> Reply to this</button><button type="button" data-pm="link">Copy [[id]]</button></div>
       </div>
     </div>
     <div class="body bbody" id="bbody" hidden><div class="bscroll" id="d-hub"></div></div>
@@ -158,7 +158,7 @@
 
   <!-- EDITOR -->
   <section class="pview off-r" id="v-edit" aria-label="Editor">
-    <div class="ptop"><button type="button" class="ic back" id="p-back">‹ Posts</button><span class="flex"></span><button type="button" class="ic lbl" id="p-shelfBtn" aria-pressed="false" title="Save or unsave"><span aria-hidden="true">📚</span> Save</button><button type="button" class="ic lbl" id="p-prevBtn" aria-pressed="false" title="Preview"><span aria-hidden="true">👁</span> Preview</button><button type="button" class="ic lbl" id="p-discard" title="Back to the published version" hidden><span aria-hidden="true">↺</span> Discard</button><!-- web-writing --><button type="button" class="ic lbl" id="p-wmenu" title="This post: image, TK, versions, withdraw, discard, delete"><span aria-hidden="true">⋯</span> Post</button><!-- end web-writing --></div>
+    <div class="ptop"><button type="button" class="ic back" id="p-back"><span aria-hidden="true">‹</span> Posts</button><span class="flex"></span><button type="button" class="ic lbl" id="p-shelfBtn" aria-pressed="false" title="Save or unsave"><span aria-hidden="true">📚</span> Save</button><button type="button" class="ic lbl" id="p-prevBtn" aria-pressed="false" title="Preview"><span aria-hidden="true">👁</span> Preview</button><button type="button" class="ic lbl" id="p-discard" title="Back to the published version" hidden><span aria-hidden="true">↺</span> Discard</button><!-- web-writing --><button type="button" class="ic lbl" id="p-wmenu" title="This post: image, TK, versions, withdraw, discard, delete"><span aria-hidden="true">⋯</span> Post</button><!-- end web-writing --></div>
     <div class="stubof" id="p-stubof" hidden></div>
     <div class="conflict" id="p-conflict" role="alert" hidden></div>
     <div class="tkwarn" id="p-tkwarn" role="status" hidden></div>
@@ -173,10 +173,10 @@
 
   <!-- READ -->
   <section class="pview off-r" id="v-read" aria-label="Reading">
-    <div class="ptop"><h1 class="pt">Reading</h1><button type="button" class="ic lbl" id="p-unreadOnly" aria-pressed="false" title="Unread only">● 0</button></div>
+    <div class="ptop"><h1 class="pt">Reading</h1><button type="button" class="ic lbl" id="p-unreadOnly" aria-pressed="false" aria-label="Unread only" title="Unread only">● 0</button></div>
     <label class="psearch">⌕ <input id="p-rq" type="search" placeholder="Search what you read" autocomplete="off" aria-label="Search what you read"></label>
     <!-- --- web-reading --- --><div class="pstrip" id="p-wrBar" role="toolbar" aria-label="Sources and subscriptions">
-      <button type="button" data-go="sources">☰ Sources</button><button type="button" data-go="subscribe">＋ Subscribe</button><button type="button" data-go="subs">☷ Subscriptions</button><button type="button" data-go="mentions">↩ Responses</button><button type="button" data-go="hoppers">⊕ Hoppers</button><button type="button" data-go="peek-url">⌕ Peek</button><button type="button" data-go="history">⟲ History</button><button type="button" data-go="reading">⚙ Reading</button><!-- web-parity --><button type="button" data-go="markall">✓ All read</button><!-- end web-parity -->
+      <button type="button" data-go="sources"><span aria-hidden="true">☰</span> Sources</button><button type="button" data-go="subscribe"><span aria-hidden="true">＋</span> Subscribe</button><button type="button" data-go="subs"><span aria-hidden="true">☷</span> Subscriptions</button><button type="button" data-go="mentions"><span aria-hidden="true">↩</span> Responses</button><button type="button" data-go="hoppers"><span aria-hidden="true">⊕</span> Hoppers</button><button type="button" data-go="peek-url"><span aria-hidden="true">⌕</span> Peek</button><button type="button" data-go="history"><span aria-hidden="true">⟲</span> History</button><button type="button" data-go="reading"><span aria-hidden="true">⚙</span> Reading</button><!-- web-parity --><button type="button" data-go="markall"><span aria-hidden="true">✓</span> All read</button><!-- end web-parity -->
     </div><!-- --- end web-reading --- -->
     <!-- --- web-reading --- --><div class="pstrip srcstrip" id="p-srcStrip" role="group" aria-label="Show"><button type="button" data-src="smart:all" aria-pressed="true">Feed</button><button type="button" data-src="smart:agentic" aria-pressed="false">Agentic feed</button><button type="button" data-src="smart:shelf" aria-pressed="false">Saved</button><button type="button" data-src="smart:background" aria-pressed="false">Background</button><button type="button" data-src="smart:raw" aria-pressed="false">Raw</button></div>
     <!-- --- web-reading --- --><div class="wr-chip" id="p-wrChip" hidden></div><!-- --- end web-reading --- -->
@@ -185,15 +185,15 @@
 
   <!-- POST -->
   <section class="pview off-r" id="v-post" aria-label="Post">
-    <div class="ptop"><button type="button" class="ic back" id="p-back2">‹ Reading</button><span class="flex"></span>
+    <div class="ptop"><button type="button" class="ic back" id="p-back2"><span aria-hidden="true">‹</span> Reading</button><span class="flex"></span>
       <button type="button" class="ic step" id="p-prevPost" aria-label="Previous post" title="Previous post (or swipe right)">‹</button><button type="button" class="ic step" id="p-nextPost" aria-label="Next post" title="Next post (or swipe left)">›</button><button type="button" class="ic" id="p-smaller" aria-label="Smaller text">A−</button><button type="button" class="ic" id="p-bigger" aria-label="Larger text">A+</button></div>
     <div class="pstrip" id="p-pacts" role="toolbar" aria-label="This post">
-      <button type="button" data-pa="quote" title="A new thread quoting this post">❝ Quote</button><button type="button" id="p-replyBtn" data-pa="reply" title="A stub replying to this post">↩ Reply</button><button type="button" data-pa="unread" title="Mark it unread">● Unread</button><!-- web-writing --><button type="button" id="p-wfork" title="Fork a pinned version into a new draft of yours">⑂ Fork</button><!-- end web-writing --><button type="button" id="p-moreBtn" aria-expanded="false" aria-controls="p-pmore" title="Add to hopper, save, copy [[id]]">⋯ More</button>
+      <button type="button" data-pa="quote" title="A new thread quoting this post"><span aria-hidden="true">❝</span> Quote</button><button type="button" id="p-replyBtn" data-pa="reply" title="A stub replying to this post"><span aria-hidden="true">↩</span> Reply</button><button type="button" data-pa="unread" title="Mark it unread"><span aria-hidden="true">●</span> Unread</button><!-- web-writing --><button type="button" id="p-wfork" title="Fork a pinned version into a new draft of yours"><span aria-hidden="true">⑂</span> Fork</button><!-- end web-writing --><button type="button" id="p-moreBtn" aria-expanded="false" aria-controls="p-pmore" title="Add to hopper, save, copy [[id]]"><span aria-hidden="true">⋯</span> More</button>
     </div>
     <!-- The less common keepers: a second row under "⋯ More" (as the desktop app's menu). -->
-    <div class="pstrip pmore" id="p-pmore" role="group" aria-label="More for this post" hidden><button type="button" id="p-hopBtn" data-pa="hopper" title="Add it to a hopper">⊕ Add to hopper…</button><button type="button" id="p-shelfRA" data-pa="shelf" aria-pressed="false" title="Keep it in Saved">+ Save</button><button type="button" data-pa="link" title="Copy its [[id]], to link it from a post">Copy [[id]]</button></div>
+    <div class="pstrip pmore" id="p-pmore" role="group" aria-label="More for this post" hidden><button type="button" id="p-hopBtn" data-pa="hopper" title="Add it to a hopper"><span aria-hidden="true">⊕</span> Add to hopper…</button><button type="button" id="p-shelfRA" data-pa="shelf" aria-pressed="false" title="Keep it in Saved"><span aria-hidden="true">+</span> Save</button><button type="button" data-pa="link" title="Copy its [[id]], to link it from a post">Copy [[id]]</button></div>
     <div class="pscroll"><article class="post" id="p-postBody"></article></div>
-    <div class="pmenu" id="p-pmenu" role="menu"><button type="button" data-pm="quote">❝ Quote</button><button type="button" data-pm="reply">↩ Reply to this</button><button type="button" data-pm="link">[[ Link</button></div>
+    <div class="pmenu" id="p-pmenu" role="menu"><button type="button" data-pm="quote"><span aria-hidden="true">❝</span> Quote</button><button type="button" data-pm="reply"><span aria-hidden="true">↩</span> Reply to this</button><button type="button" data-pm="link">Copy [[id]]</button></div>
   </section>
 
   <!-- BLYG: settings, mentions, hoppers, subscriptions, theme (hub.js) -->

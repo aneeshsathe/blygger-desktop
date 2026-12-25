@@ -313,8 +313,13 @@ are in `src/writing.rs` (`w_*`), the drawing in `www/writing.js`.
   The sandboxed preview can't send your cookie, so this session's uploads
   show there from a small `data:` copy.
 - **Video clips** (`src/web_clips.rs`, `www/clip-poster.js`). The same
-  picker (its `accept` is `w_upload_accept`: any image, MP4, WebM), a
-  paste or a drop takes a clip. `w_clip_plan` checks it with
+  picker (its `accept` is `w_upload_accept`: any image, MP4, WebM,
+  QuickTime), a paste or a drop takes a clip. A QuickTime file (an
+  iPhone's `.mov`) is checked for clips on and its size, then
+  (`{plan: "whole"}`) read whole and handed to `w_clip_quicktime`, which
+  walks its boxes (`video_clips::quicktime`, the studio's `videoCodec`):
+  H.264 goes up as `.mp4`, HEVC is refused. Only MP4, WebM and QuickTime
+  are clips; `.mkv` and `.3gp` are refused as the studio refuses them. `w_clip_plan` checks it with
   `blyg_core::video_clips::check_head`, the desktop's rule, on its first
   bytes and its length (type by sniff, `videoClipsMax` not 0, under
   `videoClipMb`, read from `GET /api/settings`), and refuses in the

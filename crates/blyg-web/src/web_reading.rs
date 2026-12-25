@@ -2028,6 +2028,7 @@ impl Burrow {
                         .and_then(Value::as_bool)
                         .unwrap_or(a.on.unwrap_or(true)),
                 );
+                self.w_settings_follow(&v); // --- ut 0.38 --- the sheet's copy follows
                 toast(if self.wr.accept_mentions == Some(true) {
                     "Webmentions are accepted"
                 } else {

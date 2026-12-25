@@ -138,6 +138,7 @@ impl Burrow {
                 if let Some(m) = MarkRead::from_settings(&v) {
                     self.parity.count_read.value = Some(m);
                 }
+                self.w_settings_follow(&v); // --- ut 0.38 --- the sheet's copy follows
                 json(&json!({ "saved": "Saved" }))
             }
             Ok(_) => json(&json!({ "error": "The blyg answered without its settings" })),

@@ -378,10 +378,6 @@ impl Burrow {
             .collect()
     }
 
-    fn w_dictionary_served(&self) -> bool {
-        self.is_live() && self.can(dictionary::GET_OPERATION)
-    }
-
     /// The compiled extensions, the ones that can be turned on.
     fn w_compiled_extensions(&self) -> Vec<&ServerExtension> {
         self.writing
@@ -698,8 +694,10 @@ impl Burrow {
         Ok(out)
     }
 
-    /// After a save: what other screens hold of these settings follows.
+    /// After a save: what other screens hold of these settings follows
+    /// (Responses' accept switch and its site default, Count as read).
     pub(crate) fn w_site_saved(&mut self, v: &Value) {
+        self.parity_settings(v); // --- ut 0.38 ---
         if let Some(on) = v.get("acceptMentions").and_then(Value::as_bool) {
             self.wr.accept_mentions = Some(on);
         }
@@ -746,6 +744,13 @@ impl Burrow {
     }
 
     // ------------------------------------------------------------ dictionary
+
+    /// Whether the blyg serves a dictionary (live, its capabilities list
+    /// `getDictionary`): the hub's Dictionary row and the card show only
+    /// then.
+    pub fn w_dictionary_served(&self) -> bool {
+        self.is_live() && self.can(dictionary::GET_OPERATION)
+    }
 
     /// The dictionary card: `{served, known, writable, words, sets:
     /// [{source, count, words}]}`.

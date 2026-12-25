@@ -66,7 +66,7 @@ pub const OFF: &str =
 
 /// With an external agent: how to give it a token (the studio's words).
 pub const EXTERNAL_HINT: &str = "Give your agent a token with owner:read, owner:manage and \
-     owner:private (Blyg › Access tokens), and paste it into the agent. It reads your reading \
+     owner:private (Blyg › Client access), and paste it into the agent. It reads your reading \
      and writes the edition with PUT /api/agentic/default. Burrow desktop's own AI is one \
      such agent.";
 
