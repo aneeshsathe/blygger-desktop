@@ -308,7 +308,7 @@ fn a_settings_write_names_exactly_the_keys_burrow_carries() {
         default_visibility: Some(Visibility::Private),
         setup_seen_version: Some("0.75.0".into()),
         setup: Some(blyg_core::SetupState::Done), // --- parity WP11 ---
-        author_links: vec![],
+        author_links: Some(vec![]),
     };
     let body = settings_body(&all);
     let mut keys: Vec<&str> = body
