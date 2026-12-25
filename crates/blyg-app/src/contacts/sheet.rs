@@ -33,7 +33,14 @@ fn tab_stop(
     cx: &mut Context<MainView>,
 ) -> Stateful<Div> {
     use crate::app::sheet::stops;
-    stops::stop(stops::edge(d), stop, ring, stops::Keys::SpaceAndEnter, cx, press)
+    stops::stop(
+        stops::edge(d),
+        stop,
+        ring,
+        stops::Keys::SpaceAndEnter,
+        cx,
+        press,
+    )
 }
 
 impl MainView {
