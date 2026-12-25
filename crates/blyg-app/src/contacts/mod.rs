@@ -62,6 +62,11 @@ pub(crate) struct ContactsSheet {
     /// Opened as an offer (after subscribing, or for a post's author):
     /// only the form, under this heading and question; done closes it.
     pub offer: Option<Offer>,
+    /// --- tab order --- + Add contact's Tab stop, and each contact's
+    /// Edit, Check page and Remove (by the contact's id, made as a row is
+    /// first drawn), so ⇥ reaches every button.
+    pub add_stop: FocusHandle,
+    pub row_stops: std::cell::RefCell<std::collections::HashMap<String, [FocusHandle; 3]>>,
 }
 
 impl crate::app::sheet::SheetView for ContactsSheet {
@@ -180,8 +185,8 @@ impl MainView {
     ) {
         let search = cx.new(|cx| {
             let mut s =
-                InputState::new(window, cx).placeholder("Search by handle, name or address");
-            crate::a11y::text_field(&mut s, "contacts.search", "Search contacts");
+                InputState::new(window, cx).placeholder("Search the address book");
+            crate::a11y::text_field(&mut s, "contacts.search", "Search the address book");
             s
         });
         let sub = cx.subscribe_in(&search, window, |this, _, ev, window, cx| match ev {
@@ -215,6 +220,8 @@ impl MainView {
             checking: None,
             error: None,
             offer,
+            add_stop: cx.focus_handle().tab_stop(true),
+            row_stops: Default::default(),
         });
         cx.notify();
         self.reload_contacts(cx);
