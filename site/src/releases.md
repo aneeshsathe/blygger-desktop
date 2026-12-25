@@ -5,6 +5,98 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.38.0
+
+Studio parity: Burrow does what Blygger Studio 0.83 does, in its words. The
+menus and buttons now use the studio's names for the things both apps do,
+the studio's writing commands are in the Post and Edit menus, Burrow can walk
+you through your blyg's own settings as the studio does, and the web app
+gains the studio's settings page, reading screens and video upload. Nothing
+changes in what your blyg needs. None of it was checked on a screen before
+release; see the notes at the end.
+
+**The studio's words.** Where Burrow and the studio name the same thing,
+Burrow now uses the studio's word. Only the names changed: every command
+does what it did, keeps its key, and the command palette (⌃⌘P) still finds it
+by its old name.
+
+| Was | Now |
+|---|---|
+| Blyg › Feeds › Check All Feeds Now | **Blyg › Feeds › Resync All Feeds** (a subscription's Check Now is **Resync**) |
+| Post › Put in Hopper… | **Post › Add to Hopper…** |
+| Post › Delete Draft…, the toolbar's Delete | **Post › Discard Draft…**, the toolbar's **Discard** |
+| Post › Open on the Web | **Post › Open Public Permalink** |
+| Post › Copy Link | **Post › Copy URL** |
+| Blyg › Contacts… | **Blyg › Address Book…** |
+| Post › Add Author to Contacts… | **Post › Add Author to Address Book…** |
+| Blyg › Disconnect…, the switcher's Sign out… | **Blyg › Log Out…** |
+| Responses: Received / Sent | **Inbound / Outbound** |
+| The publish sheet's version note | **Edit note** |
+| Client Access: the token list, New token… | **Authorizations**, **Create a Manual Token…** |
+| Web: @ Mentions, Access tokens, Read again, Check all now | **Responses**, **Client access**, **Resync**, **Resync all feeds** |
+| Web: Make (a hopper), ⊕ Hopper, [[ Copy link, Delete draft…, Changes | **Create hopper**, **Add to hopper…**, **Copy [[id]]**, **Discard draft…**, **Unpublished changes** |
+
+Some of Burrow's own words stay: **Reply** (the studio says "stub"),
+**Saved**, **Agentic**, **post** (the studio says "item" when you write),
+**⌘K** for Quote… (the studio's ⌘K links), and **Save to Saved**.
+
+**The studio's writing commands.** None has a key, as in the studio; all are
+in the command palette.
+
+- **Post › Copy + Link** copies your published post's text, a blank line,
+  then its permalink, for pasting into another app.
+- **Post › Copy [[id]]** copies a `[[id | label]]` link to your post or the
+  post you're reading.
+- **Post › Clear Reply** makes a reply stop replying; its text stays.
+- **Post › Mark Selection as Generated** marks text another tool wrote as
+  generated (`[TK]impyrt=…[/TK]`).
+- **Edit › Link from Clipboard** links the selection to the copied address,
+  with its trackers stripped.
+- **Edit › Attach Image or Video…** picks a file to upload, as dropping or
+  pasting one does.
+
+**Your blyg's settings, walked through.** **Blyg › Set Up Your Blyg…** is the
+studio's setup walk-through: you, Mode, look, home page, reading, writing and
+AI, one step at a time, then a review that writes everything at once. When
+your blyg's studio has settings newer than you last saw, Burrow offers a walk
+of just those. **Blyg › Site Settings…** now also sets **Mode** (Publish or
+Notebook) and **Writing** (where you type to search after `[[`).
+
+**And more from the studio.**
+
+- **File › Download Backup…** opens your studio's backup of every post,
+  version, setting and file in your browser, where you're signed in.
+- **Help › Error Log…** lists the errors Burrow showed since it started, with
+  **Copy diagnostics** for a bug report. Tokens and your home folder are
+  hidden.
+- On the Agentic feed, **Open as a Thread** opens an edition your blyg also
+  wrote as a draft thread.
+- Search has the studio's Writing filters: `is:public`, `is:withdrawn` and
+  `is:changed`.
+
+**The web app.**
+
+- **⚙ Settings** follows the studio's Settings page, section by section, and
+  sets what it sets: Mode, the dictionary, update alerts, video clips, the
+  home page, the public theme and typeface, the main menu, AI models and
+  more.
+- ⚙ Blyg has the studio's reading screens: **Catch up**, **Signals**, the
+  **Address book**, **Dictionary** and **Count as read**. Responses chooses
+  Show, Hide or Site default per post, and lists **Linked from**.
+- The composer can **attach image or video**: clips are checked before
+  they're sent and get a poster, as in the studio.
+- ⚙ Blyg has **Download backup**.
+
+The tour has a step for the studio's words: **Help › Burrow Tutorial**, or
+the What's new card after updating.
+
+**Not checked on a screen.** Everything above passed the automated tests and
+the end-to-end tests against a local Blygger Studio 0.83. Nothing in this
+release was looked at running: not the renamed menus, the new commands, the
+setup walk, the error log or the backup on the desktop, and not the web app's
+settings, reading screens or video upload in a browser. It wasn't looked at
+on Windows or with a screen reader either.
+
 ## Burrow 0.37.0
 
 This release changes how Burrow looks, to match the Mac's newer apps: rounder

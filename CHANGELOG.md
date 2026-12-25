@@ -22,6 +22,205 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.38.0] - 2026-12-25
+
+Studio parity: Burrow does what Studio 0.83 does, in its words. The desktop
+and the web app take Blygger Studio 0.83's names for the acts both name
+(Resync All Feeds, Add to Hopper…, Discard Draft…, Copy URL, Address Book…,
+Log Out…, Inbound / Outbound, edit note; see Changed), and gain the studio's
+writing commands (Copy + Link, Copy [[id]], Link from Clipboard, Clear Reply,
+Mark Selection as Generated, Attach Image or Video…), its setup walk-through
+for the blyg's settings, its backup and its error log; the web app gains the
+studio's Settings page, reading screens and video upload. Burrow keeps Reply,
+Saved, Agentic, "post" and ⌘K as Quote (SPEC, "Naming"). Nothing in this
+release was looked at on a screen; see Not verified.
+
+### Added
+- **File › Download Backup…** The studio's backup (every post, version,
+  setting and file, as one .tar; blygger-studio 0.83 `more.tsx:179-191`)
+  opens in your browser, where you're signed in to your studio: the studio
+  gives it only to that session, never to a token, so Burrow can't fetch it
+  itself. Not signed in there, your blyg says "Sign in to download a
+  backup."; the message Burrow shows says so first.
+  `crates/blyg-app/src/app/backup.rs`.
+- **Web app: Download backup** in the Blyg hub, a plain download of
+  `{mount}/studio/backup` on the blyg's own address, which the owner's
+  session reaches (`crates/blyg-web/www/hub.js`, `api::backup_url`).
+- **Blyg › Set Up Your Blyg…: the studio's setup walk-through, for your
+  blyg's own settings.** The studio's seven steps in its words (You, Mode,
+  Look, Home page, Reading, Writing and AI, Others), one at a time, then
+  Review: each setting shows what it is now, and "was …" with **Keep it**
+  once you change it. Nothing is written until Review; **Save and finish**
+  (or **Skip setup and keep everything as it is**) writes it once, through
+  the same settings write Site Settings uses, marking setup done as the
+  studio does (`setup`, `setupSeenVersion`). After a save, **Discover
+  Blygs** finds a few blygs to read, as the studio's Read step does.
+  Burrow sets the title, your name, bio and links, the canonical address,
+  the time zone, Mode, picker typing, highlighting generated text, accepting
+  mentions and showing responses; each step names the rest as your studio's
+  settings. It's not Burrow's own tour, which teaches Burrow
+  (blygger-studio 0.83 `setup.tsx:40-480`; `crates/blyg-app/src/onboarding/blyg_setup.rs`,
+  `crates/blyg-core/src/setup_walk.rs`).
+- **What's new in your blyg's settings.** After a sync, a blyg whose setup
+  was never done is offered the walk once a launch, and one whose studio has
+  settings newer than the owner last saw (`setupSeenVersion`, the studio's
+  `whats-new.ts` table) is offered a walk of only those steps, each new
+  setting marked new, with **Walk through everything** beside it.
+- **Site Settings: Mode and picker typing, in the studio's words.** Blyg ›
+  Site Settings… sets the blyg's **Mode** (Publish mode or Notebook mode:
+  whether a version of a post that has never been public is public or
+  private) and **Writing** (where you type to search after `[[` or `![[`:
+  Automatic, The editor or The picker), each with the studio's hint
+  (blygger-studio 0.83 `settings.tsx:408-455`). Each shows only on a blyg
+  that reports it. `crates/blyg-app/src/reading/site_settings.rs`.
+- **Help › Error Log…** The errors Burrow showed since it started, newest
+  first, as the studio's device error log keeps them (blygger-studio 0.83
+  `settings.tsx:1215-1294`, `error-log.ts`): the sync's (a core error, a
+  sync that stops, a failing blyg, a refused sign-in) and every message that
+  said something couldn't be done, with the config file's problems as they
+  stand. The same failure within a minute is counted once; the latest 100
+  are kept, in memory only. **Copy diagnostics** copies it with Burrow's
+  version and system for a bug report; **Clear error log** empties it. A
+  token, password or key and the home folder in a path are hidden before
+  anything is kept. `crates/blyg-app/src/app/error_log.rs`.
+- **Agentic feed: Open as a Thread.** When your blyg also wrote an edition
+  as a private draft thread, the masthead offers **Open as a Thread**,
+  which opens that draft in Posts, as the studio does
+  (blygger-studio 0.83 `agentic.tsx:301-306`).
+  `crates/blyg-app/src/reading/agentic.rs`.
+- **Search: `is:public`, `is:withdrawn` and `is:changed`.** The studio's
+  Writing filters (public, withdrawn, unpublished changes;
+  `authoring.tsx:1091-1118`) are operators in the omnibar, beside
+  `is:draft`. `crates/blyg-core/src/loose.rs`.
+- **Tour: the studio's words.** A step in the Workspace tour, where What's
+  new starts, names the renamed menu items (Resync All Feeds, Discard
+  Draft…, Add to Hopper…, Address Book…, Log Out…) and Copy + Link, and
+  opens the command palette, which still finds each command by its old
+  name (`crates/blyg-app/src/onboarding/steps.rs`).
+- **Web app: the studio's reading screens.** ⚙ Blyg has rows for
+  **Catch up** (under a post that draws on another, the conversation it
+  carries, oldest first, each card only that post's own words, with
+  Whole conversation and the blyg's Summarize where it offers one; laid
+  out by the desktop's own model, `blyg_core::catchup`), **Signals** (More
+  like this, Less like this and Activity, with the studio's counts and
+  Load more), the **Address book** (list, add, and remove after asking;
+  the `@` list reads the same book), **Dictionary** (Settings, at the
+  dictionary) and **Count as read** (the studio's "Count an entry as
+  read", which the web reader now follows: under "Only when I mark it"
+  opening a post leaves it unread). On Responses each post chooses Show,
+  Hide or Site default for its page, and its link notices are listed apart
+  under **Linked from**. The Agentic feed screen has the feed's prompt
+  (`crates/blyg-web/src/parity/`, `crates/blyg-web/www/catch-up.js`,
+  `signals.js`, `address-book.js`, `count-read.js`, `responses.js`).
+- **Web app: your blyg's settings, as the studio has them.** ⚙ Settings now
+  follows the studio's Settings page, section by section and in its order
+  (General, Feed, Appearance, Links, AI, Housekeeping, Network,
+  Extensions), and sets what it sets: Mode (Publish or Notebook), the
+  dictionary (your words added or removed, an installed set looked at or
+  removed after asking; saved at once), update alerts and the release
+  feed, video clips (largest clip up to your blyg's ceiling, most clips),
+  the home page's order, the front page and the address of your latest
+  posts, the public theme and typeface, the main menu (where it sits, its
+  threads in order, your links and the standard links), a model for each
+  AI function with the TK house style, drafted change notes and the
+  summaries' instructions, Webmentions, collection feeds, and the studio's
+  extensions on or off. Each card shows only where your blyg reports its
+  settings, and a save sends only what changed
+  (`crates/blyg-web/src/web_settings.rs`). Not here: the studio's own
+  palette, the custom-theme editor (a custom theme your blyg has can be
+  chosen), and AI provider keys, which no API sets.
+- **Web app: attach image or video.** The web composer uploads MP4 and
+  WebM clips, as the studio's "attach image or video" does: 🖼 Attach in
+  the action row (⋯ Post › Attach image or video… and the editor bar's 🖼
+  on a phone), or paste or drop a clip. It's checked before anything is
+  sent, by the desktop's rule (type by its bytes, clips on, its size under
+  the blyg's `videoClipMb`), and refused in the studio's words when it
+  doesn't fit. The browser picks a poster from inside the clip as the
+  studio does, and the clip lands in the text as `![](url)`
+  (`crates/blyg-web/src/web_clips.rs`, `crates/blyg-web/www/clip-poster.js`,
+  `video_clips::check_head`).
+- **Writing: the web studio's writing commands, in Burrow's menus.** Post ›
+  **Copy + Link** copies a published post's text as plain text, a blank
+  line, then its permalink (studio 0.83's "copy + link"; the text rules are
+  `blyg_render::share_text`, a port of the studio's `plain-text.ts`). Post ›
+  **Copy [[id]]** copies `[[id | label]]` for your published post or a post
+  you're reading. Post › **Clear Reply** makes a reply stop replying (the
+  studio's "clear stub", `PATCH /api/items/:id {stubOf: null}`,
+  `Backend::clear_stub`); its text stays. Post › **Mark Selection as
+  Generated** wraps the selection as `[TK]impyrt=…[/TK]`, asking first when
+  it holds a gap. Edit › **Link from Clipboard** links the copied address
+  over the selection with its trackers stripped (`blyg_core::links::clip`,
+  the studio's `links.ts`, shared with the web app). Edit › **Attach Image
+  or Video…** picks a file for the drop and paste upload, and names a file
+  the blyg can't take in the studio's words. None has a key, as in the
+  studio; all are in the command palette. `crates/blyg-app/src/app/`
+  (`copy_text.rs`, `clip_link.rs`, `stub_clear.rs`, `mark_generated.rs`,
+  `attach.rs`).
+
+### Changed
+- **Labels: Burrow uses Blygger Studio 0.83's words for the acts both
+  name.** Blyg › Feeds › Check All Feeds Now is **Resync All Feeds** (a
+  subscription's Check Now is **Resync**); Post › Put in Hopper… is **Add
+  to Hopper…**; Delete Draft… is **Discard Draft…** (beside Discard
+  Changes…, as the studio pairs them; its sheet asks "Discard this
+  draft?"); Open on the Web is **Open Public Permalink**; Copy Link is
+  **Copy URL**; Blyg › Contacts… is **Address Book…** and Add Author to
+  Contacts… is **Add Author to Address Book…**; Blyg › Disconnect… and the
+  switcher's Sign out… are **Log Out…** (it still forgets the token on
+  this computer and can delete the local copy); Responses' Received / Sent
+  are **Inbound / Outbound**; the publish sheet's version note is an
+  **edit note**; Client access lists **Authorizations**, with **Create a
+  Manual Token…** and "Revoke all client access?". Only labels changed:
+  every action keeps its name, so a keybinding config that names one still
+  works, and the command palette still finds each command by its old name.
+  `crates/blyg-app/src/menu_bar.rs`, `keymap.rs`, `palette.rs`,
+  `studio_words_tests.rs`.
+- **Toolbar: the Discard Draft button says Discard,** and its tooltip
+  "Discard draft or scratch note…", as Post › Discard Draft… does
+  (`crates/blyg-app/src/keymap.rs`, `toolbar.rs`).
+- **Error log: a failed message is kept as it is shown,** where every
+  toast is shown (`show_toast_with`), not when the window draws it, so one
+  replaced by the next before the window drew it is kept too
+  (`crates/blyg-app/src/app/error_log.rs`, `chrome.rs`).
+- **Web app: the studio's words.** The web app now names things as
+  blygger-studio 0.83 does, in its own sentence case: ⚙ Blyg › Mentions
+  is **Responses** (as on the desktop), with **Inbound** and **Outbound**
+  where it said "Responses to your posts" and "What you sent"; Reading's
+  Mentions source keeps its name. Access tokens is **Client access**
+  (its list is Authorizations, and "Make a token" is **Create a manual
+  token**); Read again is **Resync** and Check all now **Resync all
+  feeds**; the hopper button is **Create hopper**, and ⊕ Hopper / "Put it
+  in a hopper" is **Add to hopper…**; [[ Copy link, which copies the
+  post's `[[id | label]]`, is **Copy [[id]]**; Delete draft is **Discard
+  draft…**, asked as "Discard this draft? It was never published." with a
+  **Discard draft** button (Discard changes' button now says **Discard
+  changes**); the Changes filter is **Unpublished changes**; and the
+  publish note is the **edit note** ("What changed? (optional edit
+  note)"). Reply, Saved, Agentic feed and "post" stay Burrow's words
+  (`crates/blyg-web/www/`, `crates/blyg-web/src/web_labels_tests.rs`).
+
+### Development
+- **The version check reads comparisons under any names.**
+  `version_gates.rs` now also finds a function that orders versions it
+  parses on their dots (an `Ordering` from `split('.')` and `.parse`), and
+  every function that calls one, whatever their parameters are called; it
+  found `setup_walk`'s `compare`, `newest` and `whats_new`, which choose
+  which settings the setup walk shows as new and gate no feature, and are
+  on its reviewed list with that reason.
+
+### Not verified
+- **Set Up Your Blyg… and Download Backup… on screen and against a running
+  studio.** The walk, its offer and the backup item are tested in the app's
+  window tests on sample data, and the web hub's backup row by its source
+  and `api::backup_url`; none was looked at on screen (the screen was
+  locked) or run against a real studio's `PATCH /api/settings` or
+  `/studio/backup`. Windows is checked only by its wording pass.
+- **Web app: the reading screens in a browser.** Catch up, Signals, the
+  Address book, Count as read, a post's Show / Hide / Site default and
+  Linked from, and the Agentic prompt are tested through their Rust models
+  against hand-written contract 7.10 answers, not yet on screen or against
+  a running studio (the screen was locked when they were built).
+
 ## [0.37.0] - 2026-12-24
 
 The look (HIG Phase 4): a grouped toolbar with Publish as its one prominent
