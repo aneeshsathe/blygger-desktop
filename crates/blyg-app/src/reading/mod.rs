@@ -47,6 +47,8 @@ mod in_response_tests; // --- in response to --- (studio 0.79) // --- background
 // --- reader view / changelog --- the author's own page in the reader's
 // slot, and what an opened post shows of its changelog.
 pub(crate) mod changelog_view;
+#[cfg(test)]
+mod site_settings_mode_tests;
 pub(crate) mod site_view;
 #[cfg(test)]
 mod site_view_tests;
