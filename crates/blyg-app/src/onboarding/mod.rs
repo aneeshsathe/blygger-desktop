@@ -1131,7 +1131,7 @@ impl MainView {
             _ => {}
         }
         if n == 2 {
-            tutorial::snapshot_later(window, cx);
+            crate::app::reading::demo::snapshot_later(window, cx);
         }
     }
 }

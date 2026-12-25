@@ -139,18 +139,13 @@ impl MainView {
 
     /// `BLYGGER_DEMO=settings-full` (fake mode, screenshots): Settings open,
     /// with the blyg's changelog choices shown as a studio 0.58 has them.
-    /// `BLYGGER_SNAPSHOT_WIDTH` / `BLYGGER_SNAPSHOT_HEIGHT` resize the window
-    /// first, and `BLYGGER_DEMO_SCROLL=bottom` scrolls to the last rows.
+    /// `BLYGGER_DEMO_SCROLL=bottom` scrolls to the last rows. Settings is a
+    /// window of its own at its own size (`settings_window.rs`), so
+    /// `BLYGGER_SNAPSHOT_WIDTH` / `_HEIGHT` size only the main window behind
+    /// it (`run_demo`); the scene is shot in Settings (`demo::scene_window`).
     pub(super) fn settings_demo(&mut self, n: usize, window: &mut Window, cx: &mut Context<Self>) {
         match n {
-            0 => {
-                let snap = &crate::dev_flags::get().snapshot;
-                let now = window.viewport_size();
-                let w = snap.width.map(px).unwrap_or(now.width);
-                let h = snap.height.map(px).unwrap_or(now.height);
-                window.resize(size(w, h));
-                self.open_settings(&super::OpenSettings, window, cx);
-            }
+            0 => self.open_settings(&super::OpenSettings, window, cx),
             1 => {
                 self.reading.changelogs.settings = super::reading::Load::Ready(Default::default());
                 cx.notify();
@@ -167,18 +162,19 @@ impl MainView {
     }
 
     /// Settings scrolled to BACKGROUND, just above READ MARKS (scenes): the
-    /// end of the page, then back up past it (drawn first: a window that
-    /// isn't in front may not redraw).
+    /// end of the page, then back up past it (the Settings window drawn
+    /// first: a window that isn't in front may not redraw).
     pub(super) fn settings_show_background(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(SettingsSheet { scroll, .. }) = self.settings.as_ref() {
             scroll.scroll_to_bottom();
         }
         cx.notify();
+        let page = super::demo::scene_window(window.window_handle(), cx);
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor()
                 .timer(std::time::Duration::from_millis(300))
                 .await;
-            let _ = cx.update(|window, cx| window.draw(cx).clear(cx));
+            let _ = cx.update_window(page, |_, window, cx| window.draw(cx).clear(cx));
             let _ = this.update(cx, |v, cx| {
                 if let Some(SettingsSheet { scroll, .. }) = v.settings.as_ref() {
                     let o = scroll.offset();
