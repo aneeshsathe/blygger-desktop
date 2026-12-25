@@ -194,6 +194,7 @@ impl MainView {
                     .child(
                         div()
                             .id("site-section")
+                            .debug_selector(|| "site-section".into())
                             .min_w_0()
                             // Above it, the sheet scrolls as one.
                             .when(!above, |d| d.flex_1().pl(px(14.)))
@@ -290,7 +291,7 @@ impl MainView {
             .child(label)
     }
 
-    fn site_heading(&self, s: &'static str, p: Palette) -> Div {
+    pub(super) fn site_heading(&self, s: &'static str, p: Palette) -> Div {
         div()
             .mt(px(14.))
             .mb(px(4.))
@@ -300,7 +301,7 @@ impl MainView {
             .child(s.to_uppercase())
     }
 
-    fn site_hint(&self, s: impl Into<SharedString>, p: Palette) -> Div {
+    pub(super) fn site_hint(&self, s: impl Into<SharedString>, p: Palette) -> Div {
         div()
             .mt(px(2.))
             .ui_text(TextSize::Callout)
@@ -445,6 +446,7 @@ impl MainView {
             )
     }
 
+    /// A public theme's swatch: choosing it sets `theme`.
     fn site_swatch(
         &self,
         id: &str,
@@ -452,6 +454,29 @@ impl MainView {
         light: CustomTheme,
         dark: Option<CustomTheme>,
         on: bool,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let id_owned = id.to_string();
+        self.site_swatch_for(
+            SharedString::from(format!("site.theme-{id}")),
+            label,
+            (light, dark),
+            on,
+            move |this, window, cx| this.site_choose_theme(&id_owned, window, cx),
+            cx,
+        )
+    }
+
+    /// A palette's swatch, its radio named `a11y_id`: a page with a sheet
+    /// of paper and two lines of ink (each half the dark companion's, when
+    /// there is one), and its name; a click calls `pick`.
+    pub(super) fn site_swatch_for(
+        &self,
+        a11y_id: SharedString,
+        label: &str,
+        (light, dark): (CustomTheme, Option<CustomTheme>),
+        on: bool,
+        pick: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let p = self.palette.on_page();
@@ -464,69 +489,62 @@ impl MainView {
             None => div().size_full().bg(hex(a)),
         };
         let d = dark.as_ref();
-        let id_owned = id.to_string();
-        crate::a11y::radio(
-            SharedString::from(format!("site.theme-{id}")),
-            label.to_string(),
-            on,
-        )
-        .w(px(76.))
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap(px(3.))
-        .cursor_pointer()
-        .child(
-            div()
-                .w(px(72.))
-                .h(px(48.))
-                .corner(self.theme.radii().button)
-                .border_2()
-                .border_color(if on { p.accent } else { p.line })
-                .overflow_hidden()
-                .relative()
-                .child(half(&light.page, d.map(|t| t.page.as_str())))
-                .child(
-                    div()
-                        .absolute()
-                        .top(px(8.))
-                        .left(px(12.))
-                        .w(px(44.))
-                        .h(px(30.))
-                        .corner(self.theme.radii().mark)
-                        .overflow_hidden()
-                        .child(half(&light.paper, d.map(|t| t.paper.as_str())))
-                        .child(
-                            div()
-                                .absolute()
-                                .top(px(8.))
-                                .left(px(6.))
-                                .w(px(30.))
-                                .h(px(3.))
-                                .bg(hex(&light.ink)),
-                        )
-                        .child(
-                            div()
-                                .absolute()
-                                .top(px(16.))
-                                .left(px(6.))
-                                .w(px(18.))
-                                .h(px(3.))
-                                .bg(hex(&light.pencil)),
-                        ),
-                ),
-        )
-        .child(
-            div()
-                .ui_text(TextSize::Small)
-                .text_color(if on { p.ink } else { p.muted })
-                .truncate()
-                .max_w(px(76.))
-                .child(label.to_string()),
-        )
-        .on_click(
-            cx.listener(move |this, _, window, cx| this.site_choose_theme(&id_owned, window, cx)),
-        )
+        crate::a11y::radio(a11y_id, label.to_string(), on)
+            .w(px(76.))
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap(px(3.))
+            .cursor_pointer()
+            .child(
+                div()
+                    .w(px(72.))
+                    .h(px(48.))
+                    .corner(self.theme.radii().button)
+                    .border_2()
+                    .border_color(if on { p.accent } else { p.line })
+                    .overflow_hidden()
+                    .relative()
+                    .child(half(&light.page, d.map(|t| t.page.as_str())))
+                    .child(
+                        div()
+                            .absolute()
+                            .top(px(8.))
+                            .left(px(12.))
+                            .w(px(44.))
+                            .h(px(30.))
+                            .corner(self.theme.radii().mark)
+                            .overflow_hidden()
+                            .child(half(&light.paper, d.map(|t| t.paper.as_str())))
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top(px(8.))
+                                    .left(px(6.))
+                                    .w(px(30.))
+                                    .h(px(3.))
+                                    .bg(hex(&light.ink)),
+                            )
+                            .child(
+                                div()
+                                    .absolute()
+                                    .top(px(16.))
+                                    .left(px(6.))
+                                    .w(px(18.))
+                                    .h(px(3.))
+                                    .bg(hex(&light.pencil)),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .ui_text(TextSize::Small)
+                    .text_color(if on { p.ink } else { p.muted })
+                    .truncate()
+                    .max_w(px(76.))
+                    .child(label.to_string()),
+            )
+            .on_click(cx.listener(move |this, _, window, cx| pick(this, window, cx)))
     }
 
     fn site_appearance(&self, s: &Sheet, p: Palette, cx: &mut Context<Self>) -> AnyElement {
@@ -594,13 +612,20 @@ impl MainView {
             });
         div()
             .when(f.theme.is_some(), |d| {
-                d.child(self.site_heading("Theme", p))
-                    .child(self.site_hint("Your public pages (and Studio). Burrow's own look is in Settings.", p))
-                    .child(crate::a11y::radio_group("site.themes", "Theme").mt(px(6.)).flex().flex_wrap().gap(px(8.)).children(swatches))
+                d.child(self.site_heading("Public theme", p))
+                    .child(self.site_hint(
+                        "Your public pages, and the studio unless it has its own below. Burrow's own look is in Settings.",
+                        p,
+                    ))
+                    .child(crate::a11y::radio_group("site.themes", "Public theme").mt(px(6.)).flex().flex_wrap().gap(px(8.)).children(swatches))
                     .child(preview)
             })
             .when(theme == site::CUSTOM_THEME_ID && custom.is_some(), |d| {
                 d.child(self.site_custom_editor(s, p, cx))
+            })
+            // --- studio theme --- the studio's own palette (`studio_theme.rs`).
+            .when(f.studio_theme.is_some(), |d| {
+                d.child(self.site_studio_theme(s, p, cx))
             })
             .when(f.font.is_some(), |d| {
                 d.child(self.site_heading("Typeface", p))
@@ -1300,3 +1325,7 @@ impl MainView {
 #[cfg(test)]
 #[path = "settings_078_tests.rs"]
 mod settings_078_tests;
+
+#[cfg(test)]
+#[path = "studio_theme_tests.rs"]
+mod studio_theme_tests;

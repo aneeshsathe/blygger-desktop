@@ -398,13 +398,8 @@ fn mark_selection_around_a_scope_asks_first(cx: &mut TestAppContext) {
 
 #[test]
 fn a_file_the_blyg_doesnt_take_is_refused_in_the_studios_words() {
-    assert_eq!(
-        refusal(Path::new("/tmp/walk.mov")).as_deref(),
-        Some(
-            "walk.mov is a QuickTime file. Convert it to MP4 first, or put it on a video \
-             service like YouTube and link to it."
-        )
-    );
+    // A QuickTime file is judged by its bytes (`attach_mov_tests.rs`).
+    assert_eq!(refusal(Path::new("/tmp/walk.mov")), None);
     let r = refusal(Path::new("/tmp/notes.txt")).expect("refused");
     assert!(
         r.starts_with("notes.txt can't be attached (.txt): images ("),

@@ -1,8 +1,9 @@
 //! --- site --- Blyg › Site…: the parts of Studio that run the blyg's public
 //! site, which Site Settings (title, author, bio, masthead links, time
 //! zone, writing defaults) doesn't hold. One sheet, in sections as Studio's
-//! settings page has them: Appearance (the reading theme with Studio's
-//! custom theme editor and a preview, the typeface), Home page (order,
+//! settings page has them: Appearance (the public theme with Studio's
+//! custom theme editor and a preview, the studio's own theme, the
+//! typeface), Home page (order,
 //! front page, posts path), Links (the main menu), Profile (avatar, author
 //! and site URLs), Network (collection feeds), Updates (the studio's update
 //! alerts) and Extensions (the studio's own, on or off).
@@ -24,6 +25,7 @@ use gpui_kit::*;
 use super::MainView;
 use crate::scenes::Scene;
 
+mod studio_theme;
 mod view;
 
 #[cfg(test)]
@@ -86,7 +88,9 @@ impl Section {
     /// studio doesn't report every key).
     pub(crate) fn shown(self, c: &SiteConfig) -> bool {
         match self {
-            Section::Appearance => c.theme.is_some() || c.font.is_some(),
+            Section::Appearance => {
+                c.theme.is_some() || c.font.is_some() || c.studio_theme.is_some()
+            }
             Section::HomePage => {
                 c.feed_order.is_some() || c.front_page.is_some() || c.posts_path.is_some()
             }

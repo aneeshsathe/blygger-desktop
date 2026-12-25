@@ -202,10 +202,12 @@ browser download, see
 status and what your server supports (no paths, no token). Paste it into a
 [GitHub issue](https://github.com/aneeshsathe/blygger-desktop/issues).
 
-**Help › Error Log…** lists the errors Burrow showed since it started: what
+**Help › Error Log…** lists the errors Burrow showed lately: what
 the sync met (a failing blyg, a refused sign-in) and every message that said
 something couldn't be done, newest first, the same one again within a minute
 counted once, the latest 100 kept, with your config file's problems under
-them. It stays on your computer; **Copy diagnostics** copies it, with
+them. It stays on your computer, in Burrow's data folder (`error-log.json`),
+so it's still there after a relaunch, and **Clear error log** empties it
+there too; **Copy diagnostics** copies it, with
 Burrow's version and your system, to paste into the issue. It carries none of
 your text, no token or password, and no home folder in a path.

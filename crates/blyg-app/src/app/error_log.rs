@@ -9,8 +9,9 @@
 //!   sign-in; `note_sync_event`, called from `core_events.rs`) and every
 //!   toast that says something failed (`note_toast`, called where every
 //!   toast is shown: `show_toast_with` in `chrome.rs`). The config's problems are listed as they stand now, not kept.
-//! - **Where:** in memory, for as long as Burrow runs (the studio keeps its
-//!   own in the browser's storage). Nothing is sent anywhere: **Copy
+//! - **Where:** in memory, and in `error-log.json` in the app's data
+//!   folder, so a relaunch lists them again (`error_log_file.rs`; the
+//!   studio keeps its own in the browser's storage). Nothing is sent anywhere: **Copy
 //!   diagnostics** puts it on the clipboard for a bug report, and **Export
 //!   Error Log…** saves the same text to a file through the save panel.
 //! - **Keys:** the buttons are Tab stops (⏎ or space presses the one the
@@ -80,6 +81,12 @@ pub(crate) struct ErrorLog {
 impl Global for ErrorLog {}
 
 impl ErrorLog {
+    /// A log holding `entries` (newest first), as a relaunch reads them.
+    pub(crate) fn from_entries(mut entries: Vec<Entry>) -> Self {
+        entries.truncate(ERROR_LOG_MAX);
+        ErrorLog { entries }
+    }
+
     pub(crate) fn entries(&self) -> &[Entry] {
         &self.entries
     }
@@ -329,8 +336,12 @@ fn secret_values(s: &str) -> String {
 /// of your text, and a file's name can be. Each refusal starts the message
 /// after " · ", or after the one before it.
 fn attach_names(s: &str) -> String {
-    const MARKS: [&str; 2] = [" can't be attached (", " is a QuickTime file."];
-    const STARTS: [&str; 3] = [" · ", "link to it. ", "clips can. "];
+    const MARKS: [&str; 3] = [
+        " can't be attached (",
+        " is a QuickTime file",
+        " is HEVC (\"High Efficiency\")",
+    ];
+    const STARTS: [&str; 3] = [" · ", "MP4 first. ", "clips can. "];
     const NAME: &str = "The file";
     let mut out = s.to_string();
     let mut from = 0;
@@ -460,6 +471,7 @@ impl MainView {
             None => text.to_string(),
         };
         cx.default_global::<ErrorLog>().note_toast(&shown, now_ms());
+        super::error_log_file::changed(cx);
     }
 
     /// Hook (`menu_actions`): this file's action.
@@ -497,6 +509,7 @@ impl MainView {
         if let Some(m) = message {
             cx.default_global::<ErrorLog>()
                 .record(Source::Sync, &m, now_ms());
+            super::error_log_file::changed(cx);
         }
     }
 
@@ -574,6 +587,7 @@ impl MainView {
     /// back to the sheet (else they'd be on a button no longer drawn).
     fn clear_error_log(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         cx.default_global::<ErrorLog>().clear();
+        super::error_log_file::changed(cx);
         if let Some(s) = self.sheet.get_mut::<ErrorLogSheet>() {
             s.copied = false;
             if s.stops[Press::Clear as usize].is_focused(window) {
@@ -603,7 +617,7 @@ impl MainView {
                 .child(t)
         };
         let list: AnyElement = if entries.is_empty() {
-            note("No errors logged since Burrow started.".into())
+            note("No errors logged.".into())
                 .debug_selector(|| "error-log-empty".into())
                 .into_any_element()
         } else {
@@ -679,9 +693,9 @@ impl MainView {
             .gap(px(8.))
             .child(kit.heading("Error log".into()))
             .child(note(format!(
-                "The last errors Burrow showed since it started, kept on this computer \
-                 only: nothing here is sent anywhere unless you copy or export it. It keeps the \
-                 latest {ERROR_LOG_MAX}. A copy carries the errors with Burrow's version \
+                "The last errors Burrow showed, kept on this computer only (across \
+                 relaunches, in its data folder): nothing here is sent anywhere unless you copy or \
+                 export it. It keeps the latest {ERROR_LOG_MAX}. A copy carries the errors with Burrow's version \
                  and your system, and none of your text."
             )))
             .child(list)

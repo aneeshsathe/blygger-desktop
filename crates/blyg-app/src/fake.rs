@@ -1253,6 +1253,7 @@ fn fake_site() -> blyg_core::site::SiteConfig {
         custom_theme_dark: Some(None),
         custom_theme_name: Some(String::new()),
         font: Some("book".into()),
+        studio_theme: Some(String::new()), // --- studio theme ---
         feed_order: Some("pace-layered".into()),
         feed_orders: Some(core_feed_orders()),
         front_page: Some(String::new()),
