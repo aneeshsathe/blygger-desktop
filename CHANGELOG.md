@@ -284,8 +284,9 @@ What 0.38.0's user test found, before release.
   (`crates/blyg-core/src/loose.rs`).
 - **The command palette finds more old names:** mentions, received and
   inbound find Responses; new token, Client access; what's new, Release
-  Notes; open as a thread, Regenerate Now; mode, notebook and picker typing,
-  Site Settings… (`crates/blyg-app/src/palette.rs`).
+  Notes; mode, notebook and picker typing, Site Settings…
+  (`crates/blyg-app/src/palette.rs`). "Open as a thread" finds nothing:
+  Open as a Thread is the Agentic masthead's link, not a command.
 - **Words.** A draft that couldn't be discarded says "Couldn't discard the
   draft" (and offline, "Discard the draft again…"); the Withdraw tooltip on
   a draft says it is discarded instead; the tour and Connect say "Create a

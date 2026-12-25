@@ -186,16 +186,10 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         // --- 0.38 user test --- the words the tester tried and found nothing.
         "ShowMentions" => &["mentions", "received", "inbound", "outbound", "sent"],
         "ShowReleaseNotes" => &["what's new", "whats new", "new in this version"],
-        // --- agentic driver --- The edition the blyg composes is the draft
-        // thread "Open as a Thread" opens (on the Agentic feed's masthead, not a command).
-        "RegenerateAgentic" => &[
-            "agentic",
-            "digest",
-            "refresh",
-            "edition",
-            "regenerate",
-            "open as a thread",
-        ],
+        // --- agentic driver --- Not "open as a thread": regenerating isn't
+        // opening, and Open as a Thread is the Agentic masthead's link, not a
+        // command the palette can run (`reading/agentic.rs`).
+        "RegenerateAgentic" => &["agentic", "digest", "refresh", "edition", "regenerate"],
         "SiteSettings" => &[
             "mode",
             "notebook",
