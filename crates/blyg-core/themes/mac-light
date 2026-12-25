@@ -3,6 +3,7 @@
 name = Mac Light
 family = plain
 base = light
+pair = mac-dark
 
 color-bg = #ffffff
 color-ink = #1d1d1f

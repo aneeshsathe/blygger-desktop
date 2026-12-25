@@ -1,0 +1,16 @@
+# Konkan harbour at night: the lamps are lit. The sea and the hills are as
+# by day; the room you write in is lamplight on dark wood. Konkan's pair.
+name = Konkan at night
+family = oceanic
+base = dark
+inherit = konkan
+
+color-bg = #1c1813
+color-editor = #1f1a14
+color-ink = #f0e6d2
+color-muted = #b8a88c
+color-line = #3a3126
+color-accent = #f0a560
+color-quote-bg = #2a2219
+color-quote-rule = #d97a2b
+color-text-selection = #f0a56040

@@ -3,6 +3,7 @@
 name = Shola
 family = woody
 base = light
+pair = shola-night
 
 color-bg = #f1f3e8
 color-ink = #1f2a1c
