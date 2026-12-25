@@ -30,7 +30,11 @@ const MENU: &[(&str, &str, &str)] = &[
     // discard-offer.ts:10 `draft: 'discard draft'` (beside
     // `changes: 'discard changes'`, Burrow's Discard Changes…)
     ("DeleteDraft", "Post › Discard Draft…", "discard draft"),
-    ("DiscardChanges", "Post › Discard Changes…", "discard changes"),
+    (
+        "DiscardChanges",
+        "Post › Discard Changes…",
+        "discard changes",
+    ),
     // authoring.tsx:2598 `label: 'public permalink ↗'`
     (
         "OpenPermalink",

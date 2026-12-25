@@ -116,7 +116,7 @@ pub(crate) struct State {
 pub fn aliases(action: &str) -> &'static [&'static str] {
     match action {
         "DiscardChanges" => &["discard", "undo edits", "revert", "throw away"],
-        "DeleteDraft" => &["remove", "trash", "delete"],
+        "DeleteDraft" => &["remove", "trash", "delete", "delete draft"],
         "Withdraw" => &["unpublish", "take down", "retract"],
         "Publish" => &["post", "ship", "send"],
         "NewDraft" => &["new", "create", "write", "compose"],
@@ -128,7 +128,16 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "QuotePicker" => &["quote", "transclude", "link"],
         "ShowShelf" => &["shelf", "bookshelf", "favourites", "favorites", "bookmarks"],
         // --- access-ai ---
-        "ShowClientAccess" => &["tokens", "api token", "oauth", "revoke", "grants", "mcp"],
+        "ShowClientAccess" => &[
+            "tokens",
+            "api token",
+            "manual token",
+            "authorizations",
+            "oauth",
+            "revoke",
+            "grants",
+            "mcp",
+        ],
         "ShowServerAi" => &[
             "models",
             "house style",
@@ -136,9 +145,9 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
             "change notes",
             "server ai",
         ],
-        "DraftChangeNote" => &["version note", "changelog", "ai note"],
+        "DraftChangeNote" => &["version note", "edit note", "changelog", "ai note"],
         "ShowDictionary" => &["spelling", "spellcheck", "words", "learn"], // --- dictionary ---
-        "ShowContacts" => &["address book", "people", "handles", "mention"], // --- contacts ---
+        "ShowContacts" => &["contacts", "people", "handles", "mention"],   // --- contacts ---
         "ShowBlygSwitcher" => &["switch", "account", "blogs"],
         "FocusSearch" => &["find", "search", "omnibar"],
         "ToggleFocus" => &["zen", "typewriter", "distraction free"],
@@ -166,6 +175,14 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "RegenerateAgentic" => &["agentic", "digest", "refresh", "edition", "regenerate"],
         "SubscribeToThisBlyg" => &["follow", "subscribe", "peek"],
         "Quit" => &["exit", "close"],
+        // --- studio words --- the labels took Studio 0.83's words; the old
+        // ones still find them.
+        "CheckFeeds" => &["check all feeds now", "refresh", "poll", "update feeds"],
+        "HopperPicker" => &["put in hopper", "hopper"],
+        "OpenPermalink" => &["open on the web", "browser", "page"],
+        "CopyLink" => &["copy link", "link", "address"],
+        "AddAuthorToContacts" => &["add author to contacts", "contact", "handle"],
+        "Disconnect" => &["disconnect", "sign out", "log off"],
         _ => &[],
     }
 }
@@ -1022,7 +1039,7 @@ mod tests {
     fn aliases_find_actions_and_labels_rank_first() {
         let es = vec![
             entry("a", "Discard Changes…", aliases("DiscardChanges")),
-            entry("b", "Delete Draft…", aliases("DeleteDraft")),
+            entry("b", "Discard Draft…", aliases("DeleteDraft")),
         ];
         assert_eq!(filter(&es, "undo edits", &[]), [0]);
         assert_eq!(filter(&es, "revert", &[]), [0]);

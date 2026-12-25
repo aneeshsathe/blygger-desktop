@@ -89,9 +89,9 @@ sheets! {
     Tangle(publish::TangleSheet) = "Publish the thread",
     Conflict(conflict::ConflictSheet) = "This post was also edited elsewhere",
     Connect(connect::ConnectSheet) = "Connect your blyg",
-    Disconnect(connect::DisconnectSheet) = "Disconnect",
+    Disconnect(connect::DisconnectSheet) = "Log out",
     // --- delete & withdraw --- (discard.rs)
-    DeleteDraft(super::discard::DeleteDraftSheet) = "Delete draft",
+    DeleteDraft(super::discard::DeleteDraftSheet) = "Discard draft",
     Withdraw(super::discard::WithdrawSheet) = "Withdraw",
     DiscardChanges(super::discard::DiscardChangesSheet) = "Discard changes",
     // --- browser macros --- (browser/automation)
@@ -106,7 +106,7 @@ sheets! {
     ServerAi(super::server_ai::ServerAiSheet) = "AI on your blyg",
     Dictionary(super::server_ai::dictionary::DictionarySheet) = "Dictionary", // --- dictionary ---
     // --- contacts ---
-    Contacts(super::reading::contacts::ContactsSheet) = "Contacts",
+    Contacts(super::reading::contacts::ContactsSheet) = "Address book",
     // --- upkeep ---
     StaleQuotes(super::upkeep::StaleSheet) = "Stale quotes",
     Signals(super::upkeep::SignalsSheet) = "Signals",

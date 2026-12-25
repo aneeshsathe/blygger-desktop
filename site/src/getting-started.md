@@ -85,7 +85,7 @@ The sign-in, token or password then goes in your Keychain and the address into t
 config file as `blyg-url`, and the app loads your posts. If a connected blyg
 later runs a studio older than 0.49.12, Burrow says "Your blyg needs updating"
 (and when it starts), keeps a notice in the status bar with an **Update your
-blyg** link, and syncs nothing until it's updated. **Blyg › Disconnect…** forgets
+blyg** link, and syncs nothing until it's updated. **Blyg › Log Out…** forgets
 both, and can also delete the local copy.
 
 If your blyg later refuses Burrow's sign-in (a token expired or was revoked,
@@ -163,7 +163,7 @@ The window reopens where you left it, at the same size and on the same display
 (the main one, if that display is gone). It starts on Reading, whatever you had
 open. On a Mac, ⌘W closes it and leaves Burrow running: a click on the Dock
 icon opens it again, and the icon's menu (right-click) has New Post, Quick
-Capture, Reading and Check All Feeds Now.
+Capture, Reading and Resync All Feeds.
 
 ## Settings
 
@@ -196,7 +196,7 @@ the top of Settings take it on. A click or ⏎ keeps it; esc puts yours back
 ## Undo
 
 **Edit › Undo** (⌘Z) takes back the last command, and its name says which:
-*Undo Mark All Read*, *Undo Save to Saved*, *Undo Put in Hopper*, *Undo Add
+*Undo Mark All Read*, *Undo Save to Saved*, *Undo Add to Hopper*, *Undo Add
 to Tray*. Read marks (one post's, or Mark All Read's), Saved, hoppers and the
 tray undo, and **Edit › Redo** (⇧⌘Z; Ctrl+Y on Windows) does it again. Undo
 brings you back to what it restored and marks it for a moment. In a text

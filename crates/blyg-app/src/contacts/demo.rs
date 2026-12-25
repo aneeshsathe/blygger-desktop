@@ -2,7 +2,7 @@
 //! screenshots (fake mode), calling the same methods the menus do.
 //!
 //! - `ct-book`: the Contacts sheet.
-//! - `ct-author`: Add Author to Contacts on a reading post (the filled form).
+//! - `ct-author`: Add Author to Address Book on a reading post (the filled form).
 //! - `ct-sent`: Mentions › Sent.
 //! - `ct-subs`: the Subscriptions screen with each poll's status.
 

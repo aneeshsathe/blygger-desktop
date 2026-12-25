@@ -127,7 +127,7 @@ pub enum Key {
     // --- studio parity (0.19.0) ---
     /// Blyg › Site… is open.
     SiteSheet,
-    /// Blyg › Contacts… is open.
+    /// Blyg › Address Book… is open.
     ContactsSheet,
     /// Blyg › Upkeep › Stale Refs… is open.
     StaleQuotes,
@@ -548,7 +548,7 @@ pub const STEPS: &[Step] = &[
         since: "0.1.0",
         title: ui_text("⌘⏎ publishes"),
         caption: ui_text(
-            "Publishing asks for an optional version note first. This is sample data, so \
+            "Publishing asks for an optional edit note first. This is sample data, so \
                   nothing leaves your Mac.",
         ),
         keys: &[Key::Publish],
@@ -2038,15 +2038,15 @@ pub const STEPS: &[Step] = &[
     Step {
         id: "contacts-book",
         since: "0.19.0",
-        title: ui_text("Your contacts, kept here"),
+        title: ui_text("Your address book, kept here"),
         caption: ui_text(
-            "Blyg › Contacts… is your blyg's address book: add, edit, check and \
-                  remove the people you write about as @handles. Post › Add Author to \
-                  Contacts… adds whoever wrote the post in front of you, and subscribing \
+            "Blyg › Address Book… keeps the people you write about as @handles on \
+                  your blyg: add, edit, check and remove them. Post › Add Author to \
+                  Address Book… adds whoever wrote the post in front of you, and subscribing \
                   to a blyg offers to add it.",
         ),
         keys: &[Key::ContactsSheet],
-        key_label: ui_text("Blyg › Contacts…"),
+        key_label: ui_text("Blyg › Address Book…"),
         region: Region::Whole,
         button: None,
         setup: Setup::Posts,
@@ -2120,7 +2120,7 @@ pub const STEPS: &[Step] = &[
             "Blyg › Client Access… lists every app and token that can act as you on \
                   your blyg, Burrow included. Make a token (shown once) or revoke any of \
                   them. If your blyg has its own AI, Blyg › AI on Your Blyg… sets it up, \
-                  and the publish sheet can draft a version note for you to edit.",
+                  and the publish sheet can draft an edit note for you to edit.",
         ),
         keys: &[Key::ClientAccess],
         key_label: ui_text("Blyg › Client Access…"),

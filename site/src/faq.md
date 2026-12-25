@@ -124,7 +124,7 @@ blygger-studio 0.39, and you read on more than one Mac: the studio keeps read
 state behind its own permission (`reading:state`), which an older sign-in
 doesn't have. Until you sign in again, posts you read are marked read on
 this Mac and wait to be sent; everything else syncs as usual, and Burrow says
-once that read state is waiting. To sign in again: **Blyg › Disconnect…**
+once that read state is waiting. To sign in again: **Blyg › Log Out…**
 (keep the local copy), then connect with **Sign in with browser** and allow
 every permission. With an API token, make a new one that includes
 reading:state in **Blyg › Client Access…** (or the studio's **More › Client
@@ -152,7 +152,7 @@ serves its API only at …": sign in again, and your changes are kept.
 browser sign-ins (Burrow's own is marked "this Burrow"), MCP apps and manual
 API tokens, with what each may do and when it ends. ⌫ revokes the highlighted
 one and ⇧⌫ revokes them all, each after a confirmation that warns when this
-Burrow would be signed out too. `n` makes a new token: a name, REST API or
+Burrow would be signed out too. `n` (**Create a Manual Token…**) makes a token: a name, REST API or
 MCP, and its permissions (read only, to start). The token appears once, with
 Copy; Burrow never keeps it. Your blyg shows client access to its own sign-in
 only, so if Burrow signs in with the browser or a token it asks for the

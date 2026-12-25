@@ -274,7 +274,7 @@ hopper's own order: the post put in it most recently comes first, as on your
 blyg. Withdrawn posts aren't listed there; they stay under Background.
 
 **Put a post in a hopper.** With a post open or selected, press **h** (or
-⌥⌘P, Post › Put in Hopper…), or choose **Hopper ›** from **⋯ More** under
+⌥⌘P, Post › Add to Hopper…), or choose **Hopper ›** from **⋯ More** under
 the post or from its right-click menu. Each hopper is listed with a check by the ones the post
 is in. Choosing a hopper (click, ⏎, Space, or its number) puts the post in or
 takes it out, and **New Hopper…** (n) makes one and puts the post in it. Your
@@ -340,8 +340,8 @@ unread syncs too. Otherwise it stays on this Mac.
 
 **Subscriptions** take their name from the blyg or feed, and follow it when
 it changes. Right-click one for **Rename…** (your own name, kept as you
-set it), **Use the Blyg's Own Name** to hand it back, and **Check Now**.
-**⇧⌘R** (Blyg › Feeds › Check All Feeds Now) asks your blyg to poll every
+set it), **Use the Blyg's Own Name** to hand it back, and **Resync**.
+**⇧⌘R** (Blyg › Feeds › Resync All Feeds) asks your blyg to poll every
 subscription at once.
 Each subscription on the Subscriptions screen says when your blyg last
 polled it and, in the alert colour, how many polls in a row failed and any
@@ -569,7 +569,7 @@ makes:
   **Fork this pin**, which forks it.
 - **→ Notes**: adds the post to your [notes](notes-and-browser.md).
 - **Open on web**, and More like this / Less like this (👍 / 👎). Post ›
-  Copy Link copies its address.
+  Copy URL copies its address.
 
 ### Read it on the author's site
 
@@ -868,12 +868,12 @@ responses have.
 **Responses by keys:** j/k (or ↓/↑) move through the responses and notices,
 **h** hides or unhides one, **r** replies, and **o** or ⏎ opens it ↗.
 
-**Sent** beside **Received** lists the Webmentions your blyg sent for your
+**Outbound** beside **Inbound** lists the Webmentions your blyg sent for your
 posts: which version of which post, the page it pointed at, and where the
 delivery stands (sent, pending with its next try, failed with the reason, or
 no endpoint on the other side). **Reply** on a response opens a reply to it
 when your blyg holds that post, and otherwise offers to subscribe to its
-blyg first. Received mentions are grouped by your post, as your blyg orders
+blyg first. Inbound mentions are grouped by your post, as your blyg orders
 them.
 
 Your blyg decides whether a post's public page shows its responses. In
@@ -912,15 +912,15 @@ settings page does (each section shows when your blyg's studio offers it):
 
 Nothing reaches your blyg until **Save** (⌘⏎). If your blyg refuses
 something, the sheet says why in its words.
-## Contacts
+## Address book
 
 On studio 0.56 or later, your blyg keeps an address book, and **Blyg ›
-Contacts…** manages it: search, add, edit and remove people by handle, name
+Address Book…** manages it: search, add, edit and remove people by handle, name
 and https address. **Check page** asks your blyg to read the address's
 `rel=me` links and keep them as the contact's other addresses; if it can't
 read the page, it says why and the contact still works.
 
-**Post › Add Author to Contacts…** on a reading post fills in its author's
+**Post › Add Author to Address Book…** on a reading post fills in its author's
 name and address (or says they're already there as `@handle`), and
 subscribing to a blyg offers to add it. A handle in your writing becomes a
 link to that person when your blyg publishes it.

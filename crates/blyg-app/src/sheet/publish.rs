@@ -1,4 +1,4 @@
-//! The publish sheet (an optional version note, then `⏎`), and the
+//! The publish sheet (an optional edit note, then `⏎`), and the
 //! held-labels sheet that comes instead when the blyg is below studio 0.47.
 
 use blyg_core::LocalId;

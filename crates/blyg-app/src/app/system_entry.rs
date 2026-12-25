@@ -44,7 +44,7 @@ impl MainView {
         }
     }
 
-    /// What Share… would share: the post in front (as Copy Link finds it).
+    /// What Share… would share: the post in front (as Copy URL finds it).
     pub(crate) fn share_items(&self) -> Option<crate::share::ShareItems> {
         if self.reading.view == reading::View::Reading {
             let key = self.reading_post_in_front()?;

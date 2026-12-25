@@ -196,7 +196,7 @@ fn putting_a_post_in_a_hopper_undoes(cx: &mut TestAppContext) {
     });
     settle(cx);
     assert_eq!(members(&fake), [HOPPER_GARDENS]);
-    assert_eq!(names(cx).0.as_deref(), Some("Put in Hopper"));
+    assert_eq!(names(cx).0.as_deref(), Some("Add to Hopper"));
     undo(cx);
     assert!(members(&fake).is_empty(), "undo: out of the hopper");
     redo(cx);

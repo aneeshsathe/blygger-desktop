@@ -170,7 +170,7 @@ pub const SERVICES: &str = "Services";
 
 /// The actions only the Mac's bar and keys have: on Windows the caption
 /// buttons and the system own them, and Share… there would only copy the
-/// link, as Copy Link beside it does (no share sheet yet: `share.rs`).
+/// link, as Copy URL beside it does (no share sheet yet: `share.rs`).
 /// `keymap` leaves their rows out of Windows' table.
 pub const MAC_ONLY_ACTIONS: &[&str] = &[
     "HideApp",
@@ -193,7 +193,7 @@ pub(crate) fn dock(p: Platform) -> Vec<MenuItem> {
             MenuItem::action("New Post", app::NewDraft),
             MenuItem::action("Quick Capture", app::ShowCapture),
             MenuItem::action("Reading", app::reading::ShowReading),
-            MenuItem::action("Check All Feeds Now", app::reading::sources::CheckFeeds),
+            MenuItem::action("Resync All Feeds", app::reading::sources::CheckFeeds),
         ],
         Platform::Windows => Vec::new(),
     }
@@ -440,12 +440,12 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
             MenuItem::action("Add a Blyg…", app::switcher::AddBlyg),
             MenuItem::action("Manage Blygs…", app::switcher::ManageBlygs),
             MenuItem::action("Connect…", app::switcher::ConnectBlyg),
-            MenuItem::action("Disconnect…", app::Disconnect),
+            MenuItem::action("Log Out…", app::Disconnect),
             MenuItem::separator(),
             MenuItem::action("Reading", reading::ShowReading),
             MenuItem::action("Responses", reading::ShowMentions),
             MenuItem::action("Subscriptions", reading::ShowSubscriptions),
-            MenuItem::action("Contacts…", reading::contacts::ShowContacts), // --- contacts ---
+            MenuItem::action("Address Book…", reading::contacts::ShowContacts), // --- contacts ---
             // --- profiles ---
             MenuItem::action("Profile", app::profiles::ShowProfile),
             MenuItem::action("My Profile", app::profiles::MyProfile),
@@ -465,7 +465,7 @@ fn blyg(blygs: &[app::switcher::Entry], t: &Toggles) -> Menu {
                     MenuItem::action("Back", reading::browse::ReaderBack),
                     MenuItem::action("Compose While Reading", reading::compose::FocusCompose),
                     MenuItem::separator(),
-                    MenuItem::action("Check All Feeds Now", reading::sources::CheckFeeds),
+                    MenuItem::action("Resync All Feeds", reading::sources::CheckFeeds),
                     MenuItem::action("Mark All Read", reading::sources::MarkAllRead),
                     MenuItem::action("Retry Reads", reading::retry_reads::RetryReads), // --- studio 0.71 ---
                     MenuItem::separator(),
@@ -531,14 +531,14 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         MenuItem::action("Thread", app::ToggleKind).checked(t.thread),
         MenuItem::action("Draft a Change Note", app::note_ai::DraftChangeNote), // --- access-ai ---
         MenuItem::separator(),
-        MenuItem::action("Open on the Web", app::OpenPermalink),
+        MenuItem::action("Open Public Permalink", app::OpenPermalink),
     ];
     // --- system entry --- the share sheet (the Mac's alone).
     if p == Platform::Mac {
         items.push(MenuItem::action("Share…", app::edit::system_entry::Share));
     }
     items.extend([
-        MenuItem::action("Copy Link", app::upkeep::CopyLink), // --- upkeep ---
+        MenuItem::action("Copy URL", app::upkeep::CopyLink), // --- upkeep ---
         MenuItem::action("Copies Elsewhere…", app::syndication::ShowCopiesElsewhere), // --- syndication ---
         MenuItem::separator(),
         // --- reading & versions ---
@@ -565,9 +565,9 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         // --- shelf --- --- hoppers --- --- contacts ---
         MenuItem::action("Saved…", app::shelf::ShowShelf),
         MenuItem::action(saved, app::shelf::ToggleShelf),
-        MenuItem::action("Put in Hopper…", reading::hoppers::HopperPicker),
+        MenuItem::action("Add to Hopper…", reading::hoppers::HopperPicker),
         MenuItem::action(
-            "Add Author to Contacts…",
+            "Add Author to Address Book…",
             reading::contacts::AddAuthorToContacts,
         ),
         MenuItem::separator(),
@@ -579,7 +579,7 @@ fn post(p: Platform, t: &Toggles) -> Menu {
         // --- delete & withdraw ---
         MenuItem::separator(),
         MenuItem::action("Discard Changes…", app::discard::DiscardChanges),
-        MenuItem::action("Delete Draft…", app::discard::DeleteDraft),
+        MenuItem::action("Discard Draft…", app::discard::DeleteDraft),
         MenuItem::action("Withdraw…", app::discard::Withdraw),
     ]);
     menu("Post", items)

@@ -3,7 +3,7 @@
 //! them,
 //!
 //! - **Draft a note** (⌥⌘N, Post › Draft a Change Note, or the chip): the
-//!   blyg's change-notes model drafts the version note from the change
+//!   blyg's change-notes model drafts the edit note from the change
 //!   (`POST …/note-draft`) and fills the field. With automatic change notes
 //!   on, an empty note is drafted as the sheet opens.
 //! - **The change classifier**: the blyg labels the change typo, minor or
@@ -30,7 +30,7 @@ use super::*;
 gpui_kit::actions!(
     blygger,
     [
-        /// The publish sheet: draft the version note with the blyg's AI.
+        /// The publish sheet: draft the edit note with the blyg's AI.
         DraftChangeNote
     ]
 );

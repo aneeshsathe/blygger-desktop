@@ -1,13 +1,13 @@
 //! --- contacts --- The Mentions screen beyond the inbound list, as Studio's
 //! `MentionsPage` has it:
 //!
-//! - **Received | Sent.** Sent lists the Webmentions your blyg sent for
-//!   your posts' links (`GET /api/mentions?direction=outbound`): the post
+//! - **Inbound | Outbound** (Studio's words). Outbound lists the
+//!   Webmentions your blyg sent for your posts' links (`GET /api/mentions?direction=outbound`): the post
 //!   and version, the page it links to, the delivery status (sent, pending,
 //!   failed, no endpoint), tries and the last error. `GET
 //!   /api/mentions/summary` says first whether anything was sent at all.
 //!   A list, never a count.
-//! - Received follows the blyg's own order of your posts with responses
+//! - Inbound follows the blyg's own order of your posts with responses
 //!   (`GET /api/mention-groups`, newest verified first) when it serves it.
 //! - **Reply** on a response: `GET /api/mentions/{id}/source` says whether
 //!   the responding post is held here (a stub of it opens), or its blyg is
@@ -110,7 +110,7 @@ impl MainView {
         .detach();
     }
 
-    /// Received | Sent.
+    /// Inbound | Outbound.
     pub(crate) fn set_mentions_side(&mut self, sent: bool, cx: &mut Context<Self>) {
         self.contacts.sent.showing = sent;
         if sent {
@@ -134,14 +134,14 @@ impl MainView {
         });
     }
 
-    /// Hook (the Mentions header): the Received | Sent chips, two tabs in
+    /// Hook (the Mentions header): the Inbound | Outbound chips, two tabs in
     /// one tab list (one element).
     pub(crate) fn mentions_side_chips(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let p = self.palette.on_page();
         let sent = self.contacts.sent.showing;
         let tabs = [
-            (false, "Received", "mentions.received"),
-            (true, "Sent", "mentions.sent"),
+            (false, "Inbound", "mentions.received"),
+            (true, "Outbound", "mentions.sent"),
         ]
         .into_iter()
         .enumerate()
@@ -424,7 +424,7 @@ impl MainView {
         match src.and_then(|s| s.subscription) {
             Some((_, title)) => self.show_toast(
                 format!("Your blyg hasn't fetched that post from {title} yet"),
-                Some(crate::keymap::hint("Check All Feeds Now (⇧⌘R), then reply").into()),
+                Some(crate::keymap::hint("Resync All Feeds (⇧⌘R), then reply").into()),
                 cx,
             ),
             None => {

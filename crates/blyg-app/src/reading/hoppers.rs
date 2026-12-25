@@ -8,7 +8,7 @@
 //!   read returned (`State::hopper_only`). Withdrawn posts stay under
 //!   Background, as the studio's hopper timelines leave them out.
 //! - **Add**: Hopper › on a post (the row menu, the reading pane's chip,
-//!   `h` on the reading screen, Post › Put in Hopper… ⌥⌘P) lists every
+//!   `h` on the reading screen, Post › Add to Hopper… ⌥⌘P) lists every
 //!   hopper with a check; choosing one puts the post in it or takes it out,
 //!   and New Hopper… makes one and puts the post in it. With posts picked
 //!   in the list (⌘-click, ⇧-click, ⌘A), `h`, ⌥⌘P and a picked row's menu

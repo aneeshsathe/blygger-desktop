@@ -112,7 +112,7 @@ impl MainView {
             .collect()
     }
 
-    /// Responses' keys (the Received side): j/k or ↓/↑ move the row cursor,
+    /// Responses' keys (the Inbound side): j/k or ↓/↑ move the row cursor,
     /// h hides or unhides, r replies, ⏎ opens the response's post in the
     /// reader (as a click on who responded does), o its page in the
     /// default browser.
@@ -304,7 +304,7 @@ impl MainView {
                 }))
                 .into_any_element();
         let available = self.reading.available && self.reading.mentions != Load::Unavailable;
-        // --- contacts --- Received | Sent.
+        // --- contacts --- Inbound | Outbound.
         let sent = self.contacts.sent.showing;
         let mut actions = if available {
             self.mentions_side_chips(cx)

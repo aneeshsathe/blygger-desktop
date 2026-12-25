@@ -4,7 +4,7 @@
 //! and its host) as a button. Clicking it, Blyg › Switch Blyg… (⌃⌘0) or the
 //! menu drops the switcher sheet from the title: every signed-in blyg (`1`…`9`
 //! or ⌃⌘1…⌃⌘9 switch to one), "Add a blyg…" (the Connect sheet, which keeps
-//! the others) and "Manage…" (sign out of one, keeping or deleting its posts
+//! the others) and "Manage…" (log out of one, keeping or deleting its posts
 //! on this Mac).
 //!
 //! Switching is instant: the editor's text is saved first (it autosaves on
@@ -77,7 +77,7 @@ pub struct BlygSheet {
     pub entries: Vec<Entry>,
     /// The highlighted row (↑/↓, ⏎).
     pub sel: usize,
-    /// "Manage…": each row offers Sign out.
+    /// "Manage…": each row offers Log Out.
     pub manage: bool,
     /// Signing out of this row: `1` keeps its posts, `2` deletes them.
     pub confirm: Option<usize>,
@@ -535,7 +535,7 @@ impl MainView {
         cx.stop_propagation();
     }
 
-    /// Sign out of one blyg from "Manage…".
+    /// Log out of one blyg from "Manage…".
     fn sign_out_blyg(
         &mut self,
         url: String,
@@ -573,7 +573,7 @@ impl MainView {
                         self.sheet.close();
                     }
                 }
-                self.show_toast(format!("Signed out of {}", out.host), sub, cx);
+                self.show_toast(format!("Logged out of {}", out.host), sub, cx);
             }
             Err(e) => self.show_toast(e, None, cx),
         }
@@ -635,7 +635,7 @@ impl MainView {
                 .child(
                     div()
                         .font_weight(FontWeight::MEDIUM)
-                        .child(format!("Sign out of {}?", e.host)),
+                        .child(format!("Log out of {}?", e.host)),
                 )
                 .child(
                     div()
@@ -658,13 +658,13 @@ impl MainView {
                         .child(
                             crate::a11y::button(
                                 "switcher.signout-keep",
-                                "Sign out, keep its posts on this computer",
+                                "Log out, keep its posts on this computer",
                             )
                             .cursor_pointer()
                             .flex()
                             .gap(px(5.))
                             .child(kbd("1".into()))
-                            .child(crate::keymap::hint("sign out, keep its posts on this Mac"))
+                            .child(crate::keymap::hint("log out, keep its posts on this Mac"))
                             .on_click(cx.listener(
                                 move |this, _, window, cx| {
                                     this.sign_out_blyg(url.clone(), false, window, cx)
@@ -674,7 +674,7 @@ impl MainView {
                         .child(
                             crate::a11y::button(
                                 "switcher.signout-delete",
-                                "Sign out and delete the local copy",
+                                "Log out and delete the local copy",
                             )
                             .cursor_pointer()
                             .flex()
@@ -716,7 +716,7 @@ impl MainView {
                 crate::a11y::row(
                     crate::a11y::keyed("switcher.row", e.url.clone()),
                     if manage {
-                        format!("{}: sign out…", e.label())
+                        format!("{}: log out…", e.label())
                     } else {
                         e.label().to_string()
                     },
@@ -775,7 +775,7 @@ impl MainView {
                         div()
                             .ui_text(TextSize::Label)
                             .text_color(r.over_text())
-                            .child("Sign out…"),
+                            .child("Log Out…"),
                     )
                 })
                 .on_click(cx.listener(move |this, _, window, cx| {

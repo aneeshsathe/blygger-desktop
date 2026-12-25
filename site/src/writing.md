@@ -195,7 +195,7 @@ fit 1000** (⌃⇧⌘G) is the other way out; see [AI helpers](ai.md).
 ## Publishing and versions
 
 ⌘⏎ publishes. A sheet drops from the title bar, "Publish … as v2", with an
-optional **version note**; ⏎ publishes and esc cancels. A post's first
+optional **edit note**; ⏎ publishes and esc cancels. A post's first
 publish (v1) adds one quiet line: "This goes public at blyg.example.com.
 Published posts can be withdrawn, not deleted." That's how blygs work: a
 published post stays on the record, and withdrawing it says so visibly. A toast shows the
@@ -246,7 +246,7 @@ publish sheet for a second version on offers two helpers. Neither publishes
 anything, and neither holds publishing up:
 
 - **Draft a note** (⌥⌘N, or Post › Draft a Change Note): your blyg's
-  change-notes model writes the version note from what changed and puts it in
+  change-notes model writes the edit note from what changed and puts it in
   the field, to edit or keep. With "Draft automatically" on, an empty note is
   drafted as the sheet opens. A note published exactly as drafted is marked
   as generated in the changelog; edit it and it's yours.
@@ -268,7 +268,7 @@ since versions never go backwards. **Changes from v2** on a version shows what
 it changed, word by word: added text shaded, removed text struck through.
 Click it again (**Hide changes**) to go back.
 
-**Copy Link** (Post › Copy Link) puts the open post's address on the
+**Copy URL** (Post › Copy URL) puts the open post's address on the
 clipboard; in Reading, the open post's.
 
 ### Stale Refs
@@ -381,7 +381,7 @@ post's **⋯ › Copies elsewhere…** does the same, and asks before removing o
 
 ### Delete and withdraw
 
-Drafts and scratch notes can be deleted: ⇧⌘⌫ (Post › Delete Draft…) asks
+Drafts and scratch notes can be discarded: ⇧⌘⌫ (Post › Discard Draft…) asks
 first, since the blyg deletes a draft for good (with its images), and ⌘Z
 can't bring it back. **Published work is never deleted.** Post › Withdraw… withdraws a
 published post instead, with an optional note. Withdrawn posts stay listed as
@@ -451,7 +451,7 @@ quote it. It's never put in for you.
   plain link to that blyg. Either way it notifies no one.
   The preview shows a contact's handle as the link it will become (the
   same h-card your blyg publishes). Manage the address book in Blyg ›
-  Contacts… (see [Reading](reading.md#contacts)).
+  Address Book… (see [Reading](reading.md#address-book)).
 - **Images.** Paste or drop an image to upload it; it goes into the text
   where you pasted it, and the preview shows it. Burrow then asks what the
   image shows: type it and press ⏎ to add it as alt text

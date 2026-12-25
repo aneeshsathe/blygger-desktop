@@ -115,9 +115,9 @@ impl MainView {
                         .text_color(p.muted)
                         .child(if s.book.is_empty() {
                             if s.served.is_none() {
-                                "Loading your contacts…"
+                                "Loading your address book…"
                             } else {
-                                "No contacts yet. + Add contact, or Post › Add Author to Contacts… \
+                                "No contacts yet. + Add contact, or Post › Add Author to Address Book… \
                              on a post you're reading."
                             }
                         } else {

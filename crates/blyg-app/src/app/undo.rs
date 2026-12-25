@@ -341,7 +341,7 @@ impl MainView {
         push(
             Entry::new(
                 if on {
-                    "Put in Hopper"
+                    "Add to Hopper"
                 } else {
                     "Take out of Hopper"
                 },

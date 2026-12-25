@@ -152,7 +152,7 @@ fn the_book_opens_from_its_action_and_adds_edits_and_removes(cx: &mut TestAppCon
     assert!(
         toasts(&view, cx)
             .iter()
-            .any(|t| t == "Added @rue to your contacts")
+            .any(|t| t == "Added @rue to your address book")
     );
 
     // Search narrows the list.
@@ -291,7 +291,7 @@ fn add_author_offers_the_post_author_once(cx: &mut TestAppContext) {
     assert!(
         toasts(&view, cx)
             .iter()
-            .any(|t| t == "Already in your contacts as @ada")
+            .any(|t| t == "Already in your address book as @ada")
     );
     assert_eq!(sheet_handles(&view, cx), None);
 }
@@ -329,7 +329,10 @@ fn subscribing_to_a_blyg_offers_to_add_it(cx: &mut TestAppContext) {
             _ => panic!("no offer"),
         });
     assert_eq!(heading, "Subscribed to Kit");
-    assert_eq!(question.as_deref(), Some("Add this blyg to your contacts?"));
+    assert_eq!(
+        question.as_deref(),
+        Some("Add this blyg to your address book?")
+    );
     assert_eq!(
         form_values(&view, cx),
         Some((
@@ -480,7 +483,7 @@ fn the_contacts_sheet_is_named_for_a_screen_reader(cx: &mut TestAppContext) {
     let t = ax_tree(cx);
     // The host's dialog has the title; the sheet's body doesn't say it
     // again.
-    ax_sheet_titled_once(&t, "Contacts");
+    ax_sheet_titled_once(&t, "Address book");
     let sheet = ax(&t, "contacts.sheet");
     assert_eq!(sheet["role"], "Group");
     assert!(sheet["label"].is_null(), "{sheet}");
