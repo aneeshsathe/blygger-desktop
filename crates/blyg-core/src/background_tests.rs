@@ -421,7 +421,7 @@ fn studio_0_68_lists_eight_rules_in_its_order() {
             "Including rewritten quotes",
             "Small edits",
             "Your own minor changes",
-            "Followed within 15 minutes",
+            "Followed within 3 minutes",
         ]
     );
     for rule in RULES {
@@ -490,7 +490,7 @@ fn the_measured_reasons_say_why_as_the_studio_does() {
     );
     assert_eq!(
         why(&["superseded"], json!({"by": "newer"})).as_deref(),
-        Some("followed within 15 min")
+        Some("followed within 3 min")
     );
     // The first reason picks the chip, in the studio's rule order.
     assert_eq!(
@@ -521,16 +521,17 @@ fn maintenance_reasons_are_the_studios_four() {
     assert!(!e(&["superseded", "wordless", "burst", "minor"]).maintenance());
 }
 
-/// Studio `supersedes`: a newer item within 15 minutes after, never at
-/// the same instant or before.
+/// Studio `supersedes` (`SUPERSEDED_WINDOW_MS`, 3 minutes since studio#183):
+/// a newer item within 3 minutes after, never at the same instant or before.
 #[test]
-fn superseded_is_within_15_minutes_after() {
+fn superseded_is_within_3_minutes_after() {
     let t = 1_800_000_000_000_i64;
     let min = 60_000;
     assert!(supersedes(t + min, t));
-    assert!(supersedes(t + 15 * min, t), "15 minutes exactly");
-    assert!(!supersedes(t + 15 * min + 1, t));
+    assert!(supersedes(t + 3 * min, t), "3 minutes exactly");
+    assert!(!supersedes(t + 3 * min + 1, t));
+    assert!(!supersedes(t + 15 * min, t), "the old 15-minute window");
     assert!(!supersedes(t, t), "the same instant");
     assert!(!supersedes(t, t + min), "older can't supersede newer");
-    assert_eq!(SUPERSEDED_WINDOW_MS, 15 * min);
+    assert_eq!(SUPERSEDED_WINDOW_MS, 3 * min);
 }
