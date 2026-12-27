@@ -1,0 +1,12 @@
+{
+  "name": "linkify612_path_dot_paren",
+  "kind": "fragment",
+  "md": "(see http://a.example/x.) and (http://a.example/a.b.) and http://a.example/x':1 and google.com/search?q=a.b.) and http://a.example/x.y",
+  "html": "<p>(see <a href=\"http://a.example/x\">http://a.example/x</a>.) and (<a href=\"http://a.example/a.b\">http://a.example/a.b</a>.) and <a href=\"http://a.example/x':1\">http://a.example/x':1</a> and <a href=\"http://google.com/search?q=a.b\">google.com/search?q=a.b</a>.) and <a href=\"http://a.example/x.y\">http://a.example/x.y</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

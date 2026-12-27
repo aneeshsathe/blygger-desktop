@@ -360,5 +360,6 @@
   {"name": "md152_after_reference_lazy", "kind": "fragment", "md": "- [foo]: /url\ntext\n\nPara.\n\n> [bar]: /b\nlazy\n\nPara [foo] [bar].\n\n- [t]: /t\n| a | b |\n|---|---|\n| 1 | 2 |"},
   {"name": "md152_after_reference_terminators", "kind": "fragment", "md": "[foo]: /u\n-\n\n[bar]: /b\n---\n\n[baz]: /z\n# h\n\n[qux]: /q\n> quote\n\n[foo] [bar] [baz] [qux]"},
   {"name": "md152_reference_setext", "kind": "fragment", "md": "[foo]:\n===\n\n[foo]\n\n[bar]: /b\n'title'\n---\n\n[bar]"},
-  {"name": "md152_dest_backslash_newline", "kind": "fragment", "md": "[a](b\\\nc) and [d](e\\ f) and [g](h\\(i) and [j](<k\\\nl>)"}
+  {"name": "md152_dest_backslash_newline", "kind": "fragment", "md": "[a](b\\\nc) and [d](e\\ f) and [g](h\\(i) and [j](<k\\\nl>)"},
+  {"name": "linkify612_path_dot_paren", "kind": "fragment", "md": "(see http://a.example/x.) and (http://a.example/a.b.) and http://a.example/x':1 and google.com/search?q=a.b.) and http://a.example/x.y"}
 ]
