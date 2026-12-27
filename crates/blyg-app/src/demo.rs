@@ -18,6 +18,10 @@ mod demo_window_tests;
 #[path = "scenes_039_tests.rs"]
 mod scenes_039_tests;
 
+#[cfg(test)]
+#[path = "scenes_041_tests.rs"]
+mod scenes_041_tests;
+
 /// The window a scene is shot in, given its main window: the Settings
 /// window when the scene left it open (a window of its own since 0.36.0, in
 /// front of the main one), else the main window. Its `BLYGGER_SNAPSHOT`

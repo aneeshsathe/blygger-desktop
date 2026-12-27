@@ -83,6 +83,7 @@ mod never_rename_tests;
 mod notify_sink; // HIG 04:T5: the one sink for notifications and the badge
 #[cfg(test)]
 mod notify_sink_tests;
+mod ocr;
 mod ornament; // --- themes ---
 mod platform;
 mod platform_text;

@@ -31,6 +31,9 @@ pub(crate) mod stub_clear;
 #[cfg(test)]
 #[path = "writing_additions_tests.rs"]
 mod writing_additions_tests;
+#[cfg(test)]
+#[path = "scan_text_tests.rs"]
+mod scan_text_tests;
 // --- parity WP12 --- Help › Error Log…
 #[path = "error_log.rs"]
 pub(crate) mod error_log;

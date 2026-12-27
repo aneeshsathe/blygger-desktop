@@ -900,6 +900,7 @@ dependencies = [
  "proptest",
  "quote",
  "raw-window-handle",
+ "resvg",
  "semver",
  "serde",
  "serde_json",
