@@ -140,7 +140,8 @@ pub struct State {
     pub(crate) sheet_at: Mark,
     /// Where the Stream | Reader toggle was (`Region::Reader`).
     pub(crate) mode_toggle: Mark,
-    /// --- 0.37.0 --- Where the toolbar's row was (`Region::Toolbar`).
+    /// --- 0.37.0 --- Where the toolbar's groups were, their grounds
+    /// together (`Region::Toolbar`).
     pub(crate) toolbar_at: Mark,
 }
 

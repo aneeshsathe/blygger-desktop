@@ -22,6 +22,47 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.39.2] - 2026-12-27
+
+### Fixed
+- **Set Up Your Blyg…: each "current" line sits under its own setting.**
+  "A line about you" had its line drawn under the links field, so two
+  stood there and none under the bio.
+- **Set Up Your Blyg…: every row says what it sets, and every field
+  shows.** The checkboxes (Highlight generated text, Accept mentions from
+  other blygs, Show responses under posts) were a bare "☑ on" with no
+  setting's name; each now has its name over it and the studio's hint
+  under it. The You step's fields no longer sit in a 380 pt box of their
+  own, which hid the links field and what follows it under "Links about
+  you": the sheet scrolls as one (`onboarding/blyg_setup.rs`).
+- **Site… › Appearance: a theme's name is never cut.** "Same as public"
+  read "Same as pu…" and "Solarized Light" "Solarized L…" under their
+  swatches; a long name now goes onto a second line (`site/view.rs`).
+- **Tour: "The studio's words" no longer ends a sentence "Blyg › Log
+  Out….".** The menu items are named in an order that ends the sentence
+  on a plain word, and a test refuses a full stop after an ellipsis in any
+  step.
+- **Tour: the toolbar step's ring goes round all three groups.** It was
+  drawn round the toolbar's row and stopped at Publish's right edge, short
+  of the last group's ground, and a second ring round Publish stood out
+  past it. It now goes round the groups' grounds, and is the one ring
+  (`toolbar.rs`, `onboarding/tutorial.rs`).
+
+### Development
+- **Demo scenes for 0.39's screens.** `site-studio-theme` (Site… ›
+  Appearance scrolled to the studio theme), `blyg-setup-walk` and
+  `blyg-whats-new-walk` (Blyg › Set Up Your Blyg…), `clip-refused` (an
+  HEVC `.mov` and an oversized H.264 one handed to a draft, from sample
+  files in a temporary folder) and `error-log` (Help › Error Log… with a
+  sync error and that refusal), for `scripts/verify/burrow-verify.sh`.
+
+### Not verified
+- **Checked on screen this time.** 0.39.2's fixes were found by looking at
+  the app, and each one was looked at again after it was fixed: the setup
+  walk's first step and its what's-new step, Site… › Appearance's studio
+  theme swatches, the clip refusal notice, the Error Log and the toolbar
+  tour step. Windows wasn't looked at.
+
 ## [0.39.1] - 2026-12-27
 
 ### Fixed

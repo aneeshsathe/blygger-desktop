@@ -291,6 +291,8 @@ scenes! {
         SiteUpdates = "site-updates",
         SiteExtensions = "site-extensions",
         SiteNotice = "site-notice",
+        // --- 0.39 scenes --- Appearance scrolled to the "Studio theme".
+        SiteStudioTheme = "site-studio-theme",
     }
     /// contacts/demo.rs
     Contacts {
@@ -374,6 +376,18 @@ scenes! {
     Extensions {
         ExtAutoCrosspost = "ext-auto-crosspost",
         ExtAutoCrosspostPalette = "ext-auto-crosspost-palette",
+    }
+    /// demo.rs (--- 0.39 scenes ---): Blyg › Set Up Your Blyg… at its first
+    /// step on a blyg never set up (onboarding/blyg_setup.rs), and on one
+    /// whose studio has new settings (the what's-new walk); an HEVC `.mov`
+    /// and an H.264 one over the limit handed to the editor, "Can't attach
+    /// that" (app/upload_plan.rs); Help › Error Log… holding a sync error
+    /// and that refusal (app/error_log.rs)
+    Main {
+        BlygSetupWalk = "blyg-setup-walk",
+        BlygWhatsNewWalk = "blyg-whats-new-walk",
+        ClipRefused = "clip-refused",
+        ErrorLog = "error-log",
     }
 }
 

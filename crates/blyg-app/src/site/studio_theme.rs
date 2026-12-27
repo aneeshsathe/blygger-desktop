@@ -80,7 +80,15 @@ impl MainView {
                 )
                 .debug_selector(move || selector.clone())
             });
+        // Where it is, for the `site-studio-theme` scene's scroll.
+        let at = s.studio_at.clone();
         div()
+            .relative()
+            .child(
+                canvas(move |b, _, _| at.set(Some(b)), |_, _, _, _| {})
+                    .absolute()
+                    .inset_0(),
+            )
             .child(self.site_heading(heading, p))
             .child(self.site_hint(hint(), p))
             .child(

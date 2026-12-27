@@ -199,6 +199,7 @@ impl MainView {
                             // Above it, the sheet scrolls as one.
                             .when(!above, |d| d.flex_1().pl(px(14.)))
                             .scrolls_y_when(!above)
+                            .track_scroll(&s.scroll)
                             .pr(px(6.))
                             .child(section),
                     ),
@@ -489,6 +490,7 @@ impl MainView {
             None => div().size_full().bg(hex(a)),
         };
         let d = dark.as_ref();
+        let label_selector = format!("{a11y_id}-label");
         crate::a11y::radio(a11y_id, label.to_string(), on)
             .w(px(76.))
             .flex()
@@ -538,9 +540,12 @@ impl MainView {
             )
             .child(
                 div()
+                    .debug_selector(move || label_selector.clone())
                     .ui_text(TextSize::Small)
                     .text_color(if on { p.ink } else { p.muted })
-                    .truncate()
+                    // A long name ("Same as public", "Solarized Light")
+                    // goes onto a second line rather than being cut.
+                    .text_center()
                     .max_w(px(76.))
                     .child(label.to_string()),
             )
