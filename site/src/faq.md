@@ -158,7 +158,10 @@ serves its API only at …": sign in again, and your changes are kept.
 
 **Blyg › Client Access…** lists every app and token that can act as you:
 browser sign-ins (Burrow's own is marked "this Burrow"), MCP apps and manual
-API tokens, with what each may do and when it ends. ⌫ revokes the highlighted
+API tokens, with what each may do and when it ends, in your studio's words:
+a manual token "expires" on a date; a sign-in that renews itself shows when
+it was "last renewed" and that it "ends if unused" 90 days after that
+(studio 0.84 and later). ⌫ revokes the highlighted
 one and ⇧⌫ revokes them all, each after a confirmation that warns when this
 Burrow would be signed out too. `n` (**Create a Manual Token…**) makes a token: a name, REST API or
 MCP, and its permissions (read only, to start). The token appears once, with
