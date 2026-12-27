@@ -272,7 +272,10 @@ fn each_settings_current_line_is_under_its_own_setting(cx: &mut TestAppContext) 
                 if let Some(label) = at(cx, "label", key)
                     && meta.top() < label.bottom()
                 {
-                    faults.push(format!("{scene} {}: {key}'s line is above its name", step.title));
+                    faults.push(format!(
+                        "{scene} {}: {key}'s line is above its name",
+                        step.title
+                    ));
                 }
                 if let Some(&next) = shown.get(n + 1)
                     && let Some(next_label) = at(cx, "label", next)
