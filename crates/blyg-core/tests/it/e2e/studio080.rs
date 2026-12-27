@@ -335,45 +335,66 @@ fn in_response_to_reads_as_the_studio_reads_it() {
     let want: Vec<&str> = replies.iter().map(String::as_str).collect();
     sync_until_held(&me, &want);
 
-    // Burrow holding both replies (its sync reads `/reading/imported`) is not
-    // the studio's `/api/reading` listing them: that list can trail an import
-    // by a moment: under load, one run in three saw only the second reply. Wait
-    // for the studio's own list to name both before comparing, and if it never
-    // does, print both studio lists: that is evidence for a studio issue.
-    let read = || {
+    // Burrow holds both replies (its sync reads `/reading/imported`), but the
+    // studio's Feed lens need not list both: the second reply supersedes the
+    // first (studio `settleImportedBackground`: a blyg's item followed by a
+    // newer one within three minutes goes to Background), and `created` is
+    // kept to the second, so the first leaves the Feed exactly when the two
+    // were published in different seconds. The Raw lens (`raw=true`) lists
+    // what came in with no Background applied and still answers
+    // `inResponseTo`, so it is what is compared; a reply the Feed leaves out
+    // must be in Background for that reason.
+    let list = |query: &str| {
         let (st, raw) = owner(
             "GET",
             &e.url,
-            &format!("/api/reading?sub={}&limit=50", sub.id),
+            &format!("/api/reading?sub={}&limit=50{query}", sub.id),
             None,
         );
         assert_eq!(st, 200, "{raw}");
         raw
     };
-    let lists_all = |raw: &Value| {
-        let rows = raw["entries"]
+    let rows_of = |raw: &Value| {
+        raw["entries"]
             .as_array()
             .or_else(|| raw["items"].as_array())
             .cloned()
-            .unwrap_or_default();
-        replies.iter().all(|rid| {
-            rows.iter()
-                .any(|x| x["imported"]["remoteId"] == rid.as_str())
-        })
+            .unwrap_or_default()
     };
+    let row = |rows: &[Value], rid: &str| {
+        rows.iter()
+            .find(|x| x["imported"]["remoteId"] == rid)
+            .cloned()
+    };
+    let lists_all = |raw: &Value| {
+        let rows = rows_of(raw);
+        replies.iter().all(|rid| row(&rows, rid).is_some())
+    };
+    let read = || list("&raw=true");
     if !wait::poll_until(Duration::from_secs(10), Duration::from_millis(100), || {
         lists_all(&read())
     }) {
-        let (_, all) = owner("GET", &e.url, "/api/reading?limit=50", None);
-        let (_, imp) = owner(
-            "GET",
-            &e.url,
-            &format!("/api/reading/imported?sub={}&limit=50", sub.id),
-            None,
-        );
+        let feed = list("");
+        let background = list("&background=true");
+        let (_, imp) = owner("GET", &e.url, "/api/reading/imported?limit=100", None);
         panic!(
-            "the studio's reading list never named both replies {replies:?} within 10 s \
-             (Burrow held both). Studio /api/reading: {all}\nStudio /api/reading/imported: {imp}"
+            "the studio's Raw lens never named both replies {replies:?} within 10 s \
+             (Burrow held both). Feed: {feed}\nBackground: {background}\n\
+             /api/reading/imported: {imp}"
+        );
+    }
+    let (feed, background) = (rows_of(&list("")), rows_of(&list("&background=true")));
+    for rid in &replies {
+        if row(&feed, rid).is_some() {
+            continue;
+        }
+        let placed = row(&background, rid)
+            .unwrap_or_else(|| panic!("{rid} is in neither the Feed nor Background"));
+        assert!(
+            placed["background"]["reasons"]
+                .as_array()
+                .is_some_and(|r| r.iter().any(|x| x == "superseded")),
+            "{rid} left the Feed for another reason: {placed}"
         );
     }
     let raw = read();

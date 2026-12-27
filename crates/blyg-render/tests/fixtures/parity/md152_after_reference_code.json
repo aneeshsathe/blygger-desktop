@@ -1,0 +1,12 @@
+{
+  "name": "md152_after_reference_code",
+  "kind": "fragment",
+  "md": "[foo]: /url\n    code\n\n[foo] and [bar] and [baz]\n\n[bar]: /b 'title'\n    [baz]: /z\n\nEnd.",
+  "html": "<p>code</p>\n<p><a href=\"/url\">foo</a> and <a href=\"/b\" title=\"title\">bar</a> and <a href=\"/z\">baz</a></p>\n<p>End.</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

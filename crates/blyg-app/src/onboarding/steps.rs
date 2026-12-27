@@ -2154,6 +2154,26 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: true,
     },
+    // --- 0.40.0 --- Studio parity (0.84): a sign-in lasts while it is used.
+    Step {
+        id: "grants-renew",
+        since: "0.40.0",
+        title: ui_text("Sign-ins that last while used"),
+        caption: ui_text(
+            "A sign-in to your blyg now lasts as long as it's used: each renewal moves \
+             its end to 90 days later, and only your blyg refusing a renewal ends it. \
+             Blyg › Client Access… shows when each sign-in was last renewed and when it \
+             ends if unused, while a manual token still expires on its date.",
+        ),
+        keys: &[Key::ClientAccess],
+        key_label: ui_text("Blyg › Client Access…"),
+        region: Region::Whole,
+        button: None,
+        setup: Setup::Posts,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     // --- end studio parity ---
     // --- 0.21.0 --- copies elsewhere (decision #98) and the author's site.
     Step {
@@ -2568,6 +2588,7 @@ pub const TOURS: &[Tour] = &[
             "stale-needs-you",
             "stale-refs",
             "client-access",
+            "grants-renew", // --- 0.40.0 ---
         ],
     },
     Tour {

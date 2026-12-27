@@ -960,7 +960,9 @@ fn do_step(e: &mut Env, id: &str) {
         "stale-quotes" | "stale-needs-you" | "stale-refs" => {
             e.cx.dispatch_action(crate::app::upkeep::ShowStaleQuotes)
         }
-        "client-access" => e.cx.dispatch_action(crate::app::access::ShowClientAccess),
+        "client-access" | "grants-renew" => {
+            e.cx.dispatch_action(crate::app::access::ShowClientAccess)
+        }
         "interface-size" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")), // --- 0.35.0 ---
         // --- 0.36.0 --- the find bar, the moved keys, undo, the Settings window.
         "find-bar" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-f")),
@@ -3233,8 +3235,64 @@ fn the_0_39_0_step_teaches_the_studio_theme() {
         "{} isn't right after the Site step in the blyg tour",
         s.id
     );
+    let first = super::whats_new::RELEASES
+        .iter()
+        .find(|r| r.version == "0.39.0")
+        .expect("0.39.0's news");
+    assert_eq!(first.first_step, Some(s.id));
+}
+
+/// 0.40.0's step teaches that a sign-in lasts while it is used (studio
+/// 0.84): each renewal moves its end 90 days on, and only the blyg refusing
+/// a renewal ends it; Blyg › Client Access… says when each was last renewed
+/// and when it ends if unused, and a manual token still expires. It waits
+/// for Client Access, sits after the Client Access step in the blyg tour
+/// (and in the table, so it opens the sheet again after that step's), and
+/// what's new starts there.
+#[test]
+fn the_0_40_0_step_teaches_grants_that_last_while_used() {
+    let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.40.0").collect();
+    assert_eq!(news.len(), 1, "0.40.0's sign-ins that last while used");
+    let s = news[0];
+    assert_eq!(s.id, "grants-renew");
+    assert!(s.keys.contains(&steps::Key::ClientAccess), "{}", s.id);
+    for p in [
+        crate::platform_text::Platform::Mac,
+        crate::platform_text::Platform::Windows,
+    ] {
+        let said = s.caption.on(p);
+        for want in [
+            "Blyg › Client Access…",
+            "last renewed",
+            "ends if unused",
+            "90 days",
+            "manual token",
+        ] {
+            assert!(
+                said.contains(want),
+                "{p:?}: 0.40.0 doesn't say {want}: {said}"
+            );
+        }
+    }
+    let blyg = steps::TOURS
+        .iter()
+        .find(|t| t.id == "blyg")
+        .expect("the blyg tour");
+    let at = |id: &str| blyg.steps.iter().position(|x| *x == id);
+    assert_eq!(
+        at(s.id),
+        at("client-access").map(|i| i + 1),
+        "{} isn't right after the Client Access step in the blyg tour",
+        s.id
+    );
+    assert_eq!(
+        steps::index(s.id),
+        steps::index("client-access").map(|i| i + 1),
+        "{} isn't right after the Client Access step in the table",
+        s.id
+    );
     let first = super::whats_new::RELEASES[0];
-    assert_eq!(first.version, "0.39.0");
+    assert_eq!(first.version, "0.40.0");
     assert_eq!(first.first_step, Some(s.id));
 }
 

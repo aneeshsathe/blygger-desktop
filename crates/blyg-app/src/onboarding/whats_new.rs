@@ -26,6 +26,11 @@ pub struct Release {
 }
 
 pub const RELEASES: &[Release] = &[
+    // --- 0.40.0 --- Studio parity (0.84): sign-ins that last while used.
+    Release {
+        version: "0.40.0",
+        first_step: Some("grants-renew"),
+    },
     // --- 0.39.0 --- Studio parity: the studio theme in Site….
     Release {
         version: "0.39.0",

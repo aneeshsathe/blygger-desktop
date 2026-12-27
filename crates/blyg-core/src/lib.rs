@@ -22,6 +22,8 @@ pub mod editorial; // --- editorial queue --- (studio 0.79, contract 7.6.0)
 pub mod floor;
 pub mod generate; // --- studio 0.71 --- generate on the blyg, its checkpoint (contract 6.3.0)
 pub mod grammar;
+#[cfg(test)]
+mod grant_times_tests;
 pub mod helpers; // --- helpers --- catch-up summary (studio 0.69)
 pub mod hopper_order;
 pub mod ids; // SubId, RemoteId: a reading post's two ids, typed apart

@@ -56,8 +56,9 @@ asked again without it only when a 400 names the key (studio 0.49's strict body:
 
 - **Sign in with the browser** (the default): Burrow registers itself as an OAuth client
   of your blyg, opens the studio's consent page, and keeps the grant (a one-hour access
-  token, renewed with a rotating refresh token until the grant ends, at most 30 days
-  after your studio sign-in) in your Keychain. Signing out revokes it. The protected
+  token, renewed with a rotating refresh token while the grant lasts: from studio 0.84
+  for as long as Burrow keeps renewing it, ending after 90 days without a renewal;
+  before, at most 30 days after your studio sign-in) in your Keychain. Signing out revokes it. The protected
   resource is `{blyg-url}/api` (under the mount). A grant made by an older Burrow for
   the host-rooted `{origin}/api` keeps refreshing as it was issued; nothing is migrated.
 - Or make an **API token** in Studio → More → Client access (REST API, every permission

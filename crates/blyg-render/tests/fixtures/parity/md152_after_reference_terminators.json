@@ -1,0 +1,12 @@
+{
+  "name": "md152_after_reference_terminators",
+  "kind": "fragment",
+  "md": "[foo]: /u\n-\n\n[bar]: /b\n---\n\n[baz]: /z\n# h\n\n[qux]: /q\n> quote\n\n[foo] [bar] [baz] [qux]",
+  "html": "<p>-</p>\n<hr>\n<h1>h</h1>\n<blockquote>\n<p>quote</p>\n</blockquote>\n<p><a href=\"/u\">foo</a> <a href=\"/b\">bar</a> <a href=\"/z\">baz</a> <a href=\"/q\">qux</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

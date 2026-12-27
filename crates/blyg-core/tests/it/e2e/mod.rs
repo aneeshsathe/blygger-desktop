@@ -2975,15 +2975,24 @@ fn many_rss(title: &str, link: &str, n: usize, fresh: usize) -> String {
 }
 
 /// The whole imported reading list as served now: walked again from the
-/// first page while it changes under the walk.
+/// first page while it changes under the walk. A feed's import goes on
+/// after its subscribe answers, and every write it makes moves the list
+/// (409 `cursor-expired`, even to a first page that reads it twice across a
+/// write), so the walk is retried for as long as an import may take, not a
+/// fixed number of times: under load studio 0.86 took longer than twenty
+/// walks over a 2,150-row import.
 fn served_reading(api: &Api) -> Vec<(SubId, RemoteId)> {
-    'walk: for _ in 0..20 {
+    let give_up = Instant::now() + Duration::from_secs(120);
+    'walk: while Instant::now() < give_up {
         let mut out = Vec::new();
         let mut cursor: Option<String> = None;
         loop {
             let page = match api.reading(100, cursor.as_deref()) {
                 Ok(p) => p.expect("the server has /api/reading/imported"),
-                Err(CoreError::CursorExpired) => continue 'walk,
+                Err(CoreError::CursorExpired) => {
+                    wait::wall_clock(Duration::from_millis(200));
+                    continue 'walk;
+                }
                 Err(e) => panic!("GET /api/reading/imported: {e}"),
             };
             out.extend(
@@ -3798,9 +3807,11 @@ fn browser_sign_in_renews_and_revokes() {
         "offline_access gives a refresh token"
     );
     assert!(grant.expires > now + 3000 && grant.expires <= now + 3600 + 5);
+    // Studio 0.84 (studio#245): a grant with offline_access has no fixed
+    // end; it is listed until 90 days after its last refresh.
     assert!(
-        grant.deadline > now + 29 * 86400 && grant.deadline <= now + 30 * 86400 + 5,
-        "the grant ends within 30 days"
+        grant.deadline > now + 89 * 86400 && grant.deadline <= now + 90 * 86400 + 5,
+        "the grant ends after 90 days without a refresh"
     );
     assert!(grant.resource.ends_with("/api"), "{}", grant.resource);
     let debug = format!("{grant:?}");
@@ -3853,10 +3864,18 @@ fn browser_sign_in_renews_and_revokes() {
     assert_ne!(renewed.access, grant.access);
     assert_ne!(renewed.refresh, grant.refresh, "the refresh token rotates");
     assert!(renewed.expires > oauth::now_secs() + 3000);
-    assert_eq!(
-        renewed.deadline, grant.deadline,
-        "renewal never extends the grant"
+    assert!(
+        renewed.deadline >= grant.deadline && renewed.deadline > oauth::now_secs() + 89 * 86400,
+        "each refresh moves the grant's end to 90 days later"
     );
+    // The renewal kept offline_access (Burrow sends no scope; one that
+    // dropped it would be refused with invalid_scope): it can renew again.
+    assert!(
+        renewed.scope.split(' ').any(|s| s == "offline_access"),
+        "{}",
+        renewed.scope
+    );
+    assert!(renewed.refresh.is_some());
 
     // A 401 (the server no longer takes the access token) renews and retries.
     let mut rejected = renewed.clone();
@@ -3914,13 +3933,17 @@ fn browser_sign_in_renews_and_revokes() {
         "no retry loop"
     );
 
-    // A grant past its 30-day deadline ends without asking the server.
-    let mut old = grant.clone();
+    // A grant past the end its token names is still asked about (studio
+    // 0.84: a grant lasts while it is renewed, and an older studio's grant
+    // renews past its 30-day end); only the server's refusal ends it, as
+    // it does this revoked one.
+    let mut old = shared.clone();
     old.deadline = oauth::now_secs() - 1;
-    assert!(matches!(
-        OAuthSession::new(old).access_token(),
-        Err(CoreError::Unauthorized)
-    ));
+    old.expires = oauth::now_secs() + 10;
+    let old = OAuthSession::new(old);
+    assert!(!old.ended(), "a passed end alone doesn't end it");
+    assert!(matches!(old.access_token(), Err(CoreError::Unauthorized)));
+    assert!(old.ended(), "refused: sign in again");
 
     config::delete_credential(store.as_ref(), &e.url).unwrap();
     assert!(store.get(&grant_key(&e.url)).unwrap().is_none());

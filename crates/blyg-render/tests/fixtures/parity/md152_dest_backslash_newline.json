@@ -1,0 +1,12 @@
+{
+  "name": "md152_dest_backslash_newline",
+  "kind": "fragment",
+  "md": "[a](b\\\nc) and [d](e\\ f) and [g](h\\(i) and [j](<k\\\nl>)",
+  "html": "<p>[a](b<br>\nc) and [d](e\\ f) and <a href=\"h(i\">g</a> and [j](&lt;k<br>\nl&gt;)</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

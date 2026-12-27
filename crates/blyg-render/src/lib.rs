@@ -17,6 +17,7 @@
 
 #![forbid(unsafe_code)]
 
+mod blockquote; // markdown-it 15.2's quotes (studio 0.85)
 mod clip; // small video clips (studio 0.81)
 mod code_span;
 mod comments; // --- comments --- `/* … */` notes to self

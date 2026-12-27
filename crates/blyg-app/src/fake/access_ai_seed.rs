@@ -1,8 +1,9 @@
 //! --- access-ai --- The fake blyg's client access and AI settings: three
-//! grants (Burrow's own browser sign-in among them), a model list like the
-//! studio's own `models.json`, and AI settings with change notes and the
-//! classifier on. The fake behaves like a Burrow signed in with the browser:
-//! client access needs the studio password once (any but "wrong").
+//! grants (Burrow's own browser sign-in among them, renewed as studio 0.84
+//! renews one), a model list like the studio's own `models.json`, and AI
+//! settings with change notes and the classifier on. The fake behaves like
+//! a Burrow signed in with the browser: client access needs the studio
+//! password once (any but "wrong").
 
 use blyg_core::access_ai::{
     AiModel, AiModels, AiProvider, Authorization, PublishExtras, ServerAiSettings,
@@ -86,9 +87,13 @@ impl Default for Seed {
             "owner:manage",
             "reading:state",
         ];
+        // As studio 0.84 lists them: a browser sign-in's end is 90 days
+        // after its last renewal ("made 40 days ago · last renewed 2 days
+        // ago · ends if unused in 88 days"); a manual token's is fixed, 30
+        // days after it was made.
         Seed {
             authorizations: vec![
-                grant("gr-burrow", OWN_CLIENT, "Burrow", false, API, &ALL, 12, 18),
+                grant("gr-burrow", OWN_CLIENT, "Burrow", false, API, &ALL, 40, 88),
                 grant(
                     "gr-mcp",
                     "cl-notes",
@@ -96,8 +101,8 @@ impl Default for Seed {
                     false,
                     "https://blyg.example.com/mcp",
                     &["owner:read", "owner:draft"],
-                    5,
-                    25,
+                    20,
+                    87,
                 ),
                 grant(
                     "gr-feeds",

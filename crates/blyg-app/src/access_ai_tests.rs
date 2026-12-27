@@ -556,3 +556,89 @@ fn client_access_shows_authorizations_and_revoke_all(cx: &mut TestAppContext) {
     });
     assert!(all, "it asks about all of them");
 }
+
+/// Each grant's line says when it ends in the studio's words (studio 0.84,
+/// `grant-times.ts`): a manual token expires; an OAuth grant with offline
+/// access was last renewed at its listed end less 90 days, and ends if
+/// unused; one without ends with its hour.
+#[test]
+fn a_grants_line_says_when_it_ends_as_the_studio_does() {
+    use super::access::when_line;
+    use blyg_core::access_ai::Authorization;
+    const DAY: i64 = 86_400;
+    let now = 100 * DAY;
+    let row = |manual: bool, created_at: i64, expires_at: Option<i64>| Authorization {
+        id: "g1".into(),
+        client_id: "client-g1".into(),
+        name: "Sample tool".into(),
+        manual,
+        resource: "https://blyg.example.com/api".into(),
+        scope: vec!["owner:read".into()],
+        created_at,
+        expires_at,
+    };
+    assert_eq!(
+        when_line(&row(true, now - 2 * DAY, Some(now + 28 * DAY)), now),
+        "made 2 days ago · expires in 28 days"
+    );
+    assert_eq!(
+        when_line(&row(false, now - 20 * DAY, Some(now + 87 * DAY)), now),
+        "made 20 days ago · last renewed 3 days ago · ends if unused in 87 days"
+    );
+    assert_eq!(
+        when_line(&row(false, now, Some(now + 90 * DAY)), now),
+        "made today · ends if unused in 90 days"
+    );
+    assert_eq!(
+        when_line(&row(false, now, Some(now + 3600)), now),
+        "made today · ends today"
+    );
+    assert_eq!(when_line(&row(false, now, None), now), "made today");
+}
+
+/// The fake blyg's sample grants read as studio 0.84 lists them: the
+/// browser sign-ins (Burrow's own among them) have been renewed since they
+/// were made, so they say "last renewed" and end about 90 days out, and the
+/// manual token keeps its fixed 30-day "expires". The old samples followed
+/// the 30-day rule: Burrow's said "ends if unused in 17 days".
+#[test]
+fn the_sample_grants_follow_studio_0_84() {
+    use super::access::when_line;
+    use blyg_core::access_ai::GrantTimeLabel::{EndsIfUnused, Expires, LastRenewed};
+    const DAY: i64 = 86_400;
+    let seed = crate::fake::access_ai_seed::Seed::default();
+    let now = chrono::Utc::now().timestamp();
+    let signins: Vec<_> = seed.authorizations.iter().filter(|a| !a.manual).collect();
+    assert!(
+        signins
+            .iter()
+            .any(|a| a.client_id == crate::fake::access_ai_seed::OWN_CLIENT),
+        "Burrow's own sign-in is a sample"
+    );
+    for a in &signins {
+        let times = a.times();
+        let labels: Vec<_> = times.iter().map(|t| t.label).collect();
+        assert_eq!(labels, [LastRenewed, EndsIfUnused], "{}", a.name);
+        let left = times[1].at - now;
+        assert!(
+            (80 * DAY..=90 * DAY).contains(&left),
+            "{} ends in {} days, not about 90: {}",
+            a.name,
+            left / DAY,
+            when_line(a, now)
+        );
+        assert!(
+            when_line(a, now).contains(" · last renewed "),
+            "{}",
+            when_line(a, now)
+        );
+    }
+    let manual: Vec<_> = seed.authorizations.iter().filter(|a| a.manual).collect();
+    assert!(!manual.is_empty(), "a manual token is a sample");
+    for a in manual {
+        let times = a.times();
+        assert_eq!(times.len(), 1, "{}", a.name);
+        assert_eq!(times[0].label, Expires, "{}", a.name);
+        assert_eq!(times[0].at - a.created_at, 30 * DAY, "{}", a.name);
+    }
+}

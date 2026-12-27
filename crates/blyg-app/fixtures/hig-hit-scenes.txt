@@ -195,6 +195,7 @@ tut-format-row | covered by tut-quiet-writing
 tut-format-row+ | covered by tut-quiet-writing, tb-format-row
 tut-full-editor | covered by tut-quiet-writing
 tut-generated+ | covered by pf-blogroll, tut-generated
+tut-grants-renew | covered by tut-consent
 tut-history | covered by tut-cross-post+, rd-browse-history
 tut-history+ | covered by rd-browse-history, tut-agentic-edition+
 tut-hopper-several | covered by tut-cross-post+

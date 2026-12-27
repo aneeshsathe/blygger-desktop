@@ -476,7 +476,7 @@ pub fn disconnect_blyg(
     let host = crate::vm::url_host(&url).unwrap_or(url.clone());
     let tokens = crate::settings::get(cx).tokens.clone();
     // A browser sign-in is revoked at the blyg too (best effort, off the
-    // UI thread; offline, it just lapses within 30 days).
+    // UI thread; offline, it just lapses after 90 days unrenewed).
     if let Ok(Some(grant)) = blyg_core::config::load_grant(tokens.as_ref(), &url)
         && !grant.ended()
     {
