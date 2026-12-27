@@ -1091,11 +1091,19 @@ impl MainView {
                 None => groups.push((g, vec![more])),
             }
         }
-        // --- onboarding --- the tour's ring goes round the row.
+        // --- onboarding --- the tour's ring goes round the groups' grounds:
+        // each notes its own as it is laid out, and the row's marker, drawn
+        // after them, marks all of them (0.39: round the row it stopped at
+        // Publish's edge, short of the last ground).
+        let grounds: crate::app::onboarding::Mark = Default::default();
         let mark = self.tour_mark(&self.onboarding.toolbar_at, cx);
-        let marker = canvas(move |b, _, cx| mark(b, cx), |_, _, _, _| {})
-            .absolute()
-            .inset_0();
+        let all = grounds.clone();
+        let marker = canvas(
+            move |b, _, cx| mark(all.get().unwrap_or(b), cx),
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0();
         let row = crate::a11y::toolbar("toolbar.row", "Toolbar")
             .debug_selector(|| "toolbar".into())
             .absolute()
@@ -1119,7 +1127,8 @@ impl MainView {
                     .items_center()
                     .gap(px(BUTTON_GAP))
                     .p(px(GROUP_PAD))
-                    .children(items);
+                    .children(items)
+                    .child(ground_marker(&grounds));
                 crate::theme_ext::bar_group(ground, &self.theme)
             }))
             .child(marker);
@@ -1281,6 +1290,18 @@ impl MainView {
             }
         }
     }
+}
+
+/// Where a group's ground is, added to `grounds` as it is laid out (the
+/// tour's ring goes round them all).
+fn ground_marker(grounds: &crate::app::onboarding::Mark) -> impl IntoElement {
+    let grounds = grounds.clone();
+    canvas(
+        move |b, _, _| grounds.set(Some(grounds.get().map_or(b, |all| all.union(&b)))),
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .inset_0()
 }
 
 #[path = "title_menu.rs"]
