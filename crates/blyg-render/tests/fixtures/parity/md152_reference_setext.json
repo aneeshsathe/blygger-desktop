@@ -1,0 +1,12 @@
+{
+  "name": "md152_reference_setext",
+  "kind": "fragment",
+  "md": "[foo]:\n===\n\n[foo]\n\n[bar]: /b\n'title'\n---\n\n[bar]",
+  "html": "<h1>[foo]:</h1>\n<p>[foo]</p>\n<hr>\n<p><a href=\"/b\" title=\"title\">bar</a></p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

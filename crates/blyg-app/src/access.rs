@@ -115,6 +115,17 @@ pub fn days(at: i64, now: i64) -> String {
     }
 }
 
+/// A grant's line: when it was made, then when it ends in the studio's
+/// words ([`Authorization::times`]): "made 20 days ago · last renewed 3
+/// days ago · ends if unused in 87 days".
+pub fn when_line(a: &Authorization, now: i64) -> String {
+    let mut line = format!("made {}", days(a.created_at, now));
+    for t in a.times() {
+        line.push_str(&format!(" · {} {}", t.label.words(), days(t.at, now)));
+    }
+    line
+}
+
 /// What revoking says first.
 pub fn confirm_text(
     rows: &[Authorization],
@@ -715,12 +726,7 @@ impl MainView {
                             .text_color(if accent { r.accent_text() } else { r.muted })
                             .child(t)
                     };
-                    let when = match a.expires_at {
-                        Some(e) => {
-                            format!("made {} · ends {}", days(a.created_at, now), days(e, now))
-                        }
-                        None => format!("made {}", days(a.created_at, now)),
-                    };
+                    let when = when_line(a, now);
                     list = list.child(
                         crate::a11y::row(
                             crate::a11y::keyed("access.row", a.id.clone()),

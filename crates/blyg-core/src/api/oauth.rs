@@ -21,9 +21,14 @@
 //! [`OAuthSession`] renews it shortly before it expires and after a 401,
 //! saving each rotation at once: a refresh token is good for one use, and
 //! the studio revokes the whole grant when an old one comes back. A refused
-//! refresh, or the grant's 30-day deadline (the `grantExpires` claim), marks
-//! the grant `invalid`: every call then fails with `Unauthorized`, without
-//! touching the network, until the owner signs in again.
+//! refresh marks the grant `invalid`: every call then fails with
+//! `Unauthorized`, without touching the network, until the owner signs in
+//! again. The `grantExpires` claim is kept but never ends a grant here: from
+//! studio 0.84 (studio#245) a grant lasts while it is refreshed (90 days
+//! idle), each refresh moves the claim, and a grant an older studio approved
+//! can be renewed past the 30-day deadline it named. A refresh sends no
+//! `scope`, so it keeps `offline_access` (one that dropped it would be
+//! refused with `invalid_scope`).
 //!
 //! Tokens are never logged or printed: `Debug` redacts them.
 
@@ -545,8 +550,10 @@ pub struct OAuthGrant {
     pub refresh: Option<String>,
     /// When the access token expires (Unix seconds).
     pub expires: u64,
-    /// When the grant itself ends (the `grantExpires` claim: at most 30
-    /// days after the owner's studio session began); 0 when not said.
+    /// When the grant is listed to end (the `grantExpires` claim): from
+    /// studio 0.84, 90 days after the last refresh, moved by each one;
+    /// before, 30 days after the owner's studio sign-in. 0 when not said.
+    /// Informational: only the token endpoint's refusal ends a grant.
     #[serde(default)]
     pub deadline: u64,
     /// The scopes granted (space-separated).
@@ -557,7 +564,7 @@ pub struct OAuthGrant {
     #[serde(default)]
     pub revocation_endpoint: Option<String>,
     pub resource: String,
-    /// The server refused to renew it, or its deadline passed: sign in again.
+    /// The server refused to renew it: sign in again.
     #[serde(default)]
     pub invalid: bool,
 }
@@ -574,9 +581,10 @@ impl std::fmt::Debug for OAuthGrant {
 }
 
 impl OAuthGrant {
-    /// Past its deadline, or refused: only a new sign-in helps.
+    /// Refused by the server: only a new sign-in helps. A passed
+    /// `deadline` alone isn't: the studio may still renew it (module doc).
     pub fn ended(&self) -> bool {
-        self.invalid || (self.deadline != 0 && self.deadline <= now_secs())
+        self.invalid
     }
 
     fn stale(&self) -> bool {
@@ -787,10 +795,6 @@ impl OAuthSession {
             }
         }
         if g.ended() {
-            if !g.invalid {
-                g.invalid = true;
-                self.save(&g);
-            }
             return Err(CoreError::Unauthorized);
         }
         let due = match rejected {
@@ -1023,6 +1027,10 @@ impl BrowserSignIn {
 mod permission_tests;
 
 #[cfg(test)]
+#[path = "oauth_renew_tests.rs"]
+mod renew_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1202,7 +1210,10 @@ mod tests {
         };
         let s = format!("{g:?} {:?}", OAuthSession::new(g.clone()));
         assert!(!s.contains("secret"), "{s}");
-        assert!(g.ended(), "a deadline in 1970 has passed");
+        assert!(
+            !g.ended(),
+            "a passed grantExpires alone doesn't end it (studio#245)"
+        );
     }
 
     #[test]

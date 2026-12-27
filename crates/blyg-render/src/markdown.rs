@@ -95,7 +95,8 @@ fn engine() -> &'static MarkdownIt {
         inline::entity::add(&mut md);
         block::code::add(&mut md);
         block::fence::add(&mut md);
-        block::blockquote::add(&mut md);
+        // markdown-it 15.2's quotes (blockquote.rs).
+        crate::blockquote::add(&mut md);
         block::hr::add(&mut md);
         block::list::add(&mut md);
         // markdown-it 15's destinations and label limit (references.rs).
@@ -210,7 +211,8 @@ fn block_engine() -> &'static MarkdownIt {
         let mut md = MarkdownIt::new();
         block::code::add(&mut md);
         block::fence::add(&mut md);
-        block::blockquote::add(&mut md);
+        // markdown-it 15.2's quotes (blockquote.rs).
+        crate::blockquote::add(&mut md);
         block::hr::add(&mut md);
         block::list::add(&mut md);
         // markdown-it 15's destinations and label limit (references.rs).
@@ -457,17 +459,15 @@ impl LinkifyInline {
         }
         let proto = scheme_before(&state.src, pos, state.trailing_text_get())?;
         let proto_len = proto.len();
-        let m = linkify::match_at_start(&state.src[pos - proto_len..])?;
+        // markdown-it 15.2: the match reads only up to this inline's end, so
+        // a link inside `^…^` stops at the closing `^`.
+        let m = linkify::match_at_start(&state.src[pos - proto_len..state.pos_max])?;
         let mut url = m.url;
         if url.len() <= proto_len {
             return None;
         }
         let trimmed = url.trim_end_matches('*').len();
         url.truncate(trimmed);
-        // The match must not run past this inline's range.
-        if pos - proto_len + url.len() > state.pos_max {
-            return None;
-        }
         Some((proto_len, url))
     }
 }
@@ -475,11 +475,11 @@ impl LinkifyInline {
 impl InlineRule for LinkifyInline {
     const MARKER: char = ':';
 
-    fn check(state: &mut InlineState) -> Option<usize> {
-        let (proto_len, url) = Self::scan(state)?;
-        let full = state.md.link_formatter.normalize_link(&url);
-        state.md.link_formatter.validate_link(&full)?;
-        Some(url.len() - proto_len)
+    /// markdown-it 15.2's rule matches nothing in silent mode, so a rule
+    /// looking for its closing marker (`^sup^`) doesn't skip a link: the
+    /// marker after it closes the span.
+    fn check(_: &mut InlineState) -> Option<usize> {
+        None
     }
 
     fn run(state: &mut InlineState) -> Option<(Node, usize)> {

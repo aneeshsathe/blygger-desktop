@@ -544,7 +544,64 @@ node crates/blyg-render/tests/fixtures/gen_parity.mjs /path/to/studio/clone
 cargo test -p blyg-render
 ```
 
-**Reference version: studio 0.83.0** (tag `v0.83.0`, unpatched),
+**Reference version: studio 0.86.0** (tag `v0.86.0`, unpatched),
+re-generated 2026-12-27 from 0.83.0. Studio 0.85 moved to markdown-it
+15.2.1 (from 15.0.3), linkify-it 6.1.2 (from 6.1.0) and temml 0.14.1;
+0.84 and 0.86 changed nothing the generator bundles renders. **Of the 355
+cases, 354 came back byte-identical**, and so did the CommonMark and
+linkify vectors. The one that changed, `fmt_sup_links_code`, holds
+markdown-it 15.2's inline linkify rule. A probe of both versions over
+edge inputs found what else 15.2 and linkify-it 6.1.2 read differently;
+eight cases hold it (363): `md152_linkify_in_sup`,
+`md152_quote_indented_marker`, `md152_after_reference_code`,
+`md152_after_reference_lazy`, `md152_after_reference_terminators`,
+`md152_reference_setext`, `md152_dest_backslash_newline` and
+`linkify612_path_dot_paren`. Burrow matched none of the eight before
+the port, and all 363 after.
+
+What changed, and where it lives here:
+
+- **Inline linkify** (`markdown.rs`, `LinkifyInline`): matches nothing in
+  silent mode, so a rule looking for its closing marker no longer skips a
+  link (`^http://a.example/^` is a superscript holding the link), and
+  reads only to its span's end.
+- **Quotes** (`blockquote.rs`, markdown-it.rs's rule vendored under its
+  MIT licence): a `>` indented four or more columns past the quote's
+  indent is the paragraph's lazy continuation, `>` and all; a lazy line
+  starts no quote.
+- **After a definition** (`references.rs`, markdown-it 15.2's
+  `afterReference` state): unless a block that may interrupt a paragraph
+  starts on the next line (a fence, quote, rule, list, heading or table,
+  each as it may interrupt one), that line is another definition (even
+  indented four spaces), a setext heading or a paragraph, never indented
+  code (`-` alone is a paragraph there, as an empty item may not
+  interrupt one); an outdented or lazy line stays in the list
+  item or quote the definition is in (`- [a]: /u` then `text` is one
+  item). The rule adds those nodes itself and answers markdown-it.rs's
+  empty node for the lines.
+- **A setext underline ends a definition's lines** (`references.rs`,
+  `setext_marker`): `[foo]:` then `===` is a heading, not a definition of
+  `===`.
+- **Destinations** (`full_link.rs`): a backslash escapes ASCII
+  punctuation only; before anything else it is the destination's own, and
+  what follows is read as itself, so a newline after it ends the
+  destination (`[a](b\⏎c)` is no link).
+- **linkify-it 6.1.2's path** (`linkify.rs`, `path_step`): a `.` before
+  `)` ends it, and an apostrophe before `:` and a letter or digit goes on.
+- **temml 0.14.1** draws `\overline` and `\underline` with a `class` on
+  the `mover`/`munder`. `class` was already an allowed formula attribute
+  on both sides, and formulas are compared by shape, so nothing changed
+  here.
+
+Not ported, with no case to show them: markdown-it 15.2's budgets on
+reference expansion and on a table's filled-in cells (they cut work on
+hostile input), its label-end cache (speed only), and its `html: true`
+whitespace changes (the studio renders with `html: false`). After a
+definition, markdown-it 15.2 also lets a setext heading start on a line
+indented four spaces; markdown-it.rs's setext rule doesn't, so there that
+line is a paragraph.
+
+**Studio 0.83.0** (tag `v0.83.0`, unpatched),
 re-generated 2026-12-24 from 0.80.0 (markdown-it 15.0.3 and linkify-it
 6.1.0, unchanged). What 0.81.0–0.83.0 changed in rendering is one feature,
 small video clips (ROADMAP row 190), across five modules the generator
@@ -861,8 +918,8 @@ from its list", so every list only shrinks:
 
 Bug emulation: none. The patched-Worker bugs (patch 9) and the 0.47.0
 label bugs were dropped earlier; the three Worker behaviours under
-"Worker behaviour pinned as it is" are still the studio's in 0.83.0, and
-the r15 rewrites that 0.83.0 still needs (#102 (9) inline spans and the
+"Worker behaviour pinned as it is" are still the studio's in 0.86.0, and
+the r15 rewrites that 0.86.0 still needs (#102 (9) inline spans and the
 empty wrapper between two quotes, the reserved labelled `@vN`) remain.
 
 ### Earlier syncs
@@ -936,7 +993,7 @@ partial quote of list items that keeps their structure, came with the
 re-sync to 0.71 (above); until then Burrow flattened those items to
 paragraphs.
 
-Results (studio 0.83.0). Tests compare after collapsing whitespace between
+Results (studio 0.86.0). Tests compare after collapsing whitespace between
 tags. The block-scope directive cases of decision #60 (`tr_in_tk_block`,
 `tr_block_tk_directive_output`, `tr_block_tk_directive_split`,
 `tr_block_tk_directive_attached`) match the studio's own output since 0.67;
@@ -944,7 +1001,7 @@ tags. The block-scope directive cases of decision #60 (`tr_in_tk_block`,
 
 | suite | cases | match | expected to fail |
 |---|---|---|---|
-| corpus (paragraphs, emphasis, links, linkify edges, headings, lists, code, quotes, images, raw HTML, YouTube, TK, `impyrt`, transclusion, partial quotes (lists, §2 text content), `[[id]]` links, labels, sanitizing, maths, tangling, comments, `@handle` mentions, sup/sub/mark, task lists, sized images, excerpts, markdown-it 15 edges, video clips) | 355 | 355 (333 byte-identical; 5 rewritten to r15; 12 with formulas compared by shape) | 0 |
+| corpus (paragraphs, emphasis, links, linkify edges, headings, lists, code, quotes, images, raw HTML, YouTube, TK, `impyrt`, transclusion, partial quotes (lists, §2 text content), `[[id]]` links, labels, sanitizing, maths, tangling, comments, `@handle` mentions, sup/sub/mark, task lists, sized images, excerpts, markdown-it 15 edges, markdown-it 15.2 and linkify-it 6.1.2 edges, video clips) | 363 | 363 (341 byte-identical; 5 rewritten to r15; 12 with formulas compared by shape) | 0 |
 | CommonMark 0.31.2 spec examples | 652 | 652 | 0 |
 | linkify-it 6.1 + markdown-it 15 linkify test vectors, and invented edges | 284 | 284 | 0 |
 | attachments (`mediaHtml`, clips as players) | 5 | 5 | 0 |

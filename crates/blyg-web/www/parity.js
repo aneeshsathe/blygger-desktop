@@ -313,7 +313,7 @@ function accessScreen() {
       <div class="wr-acts"><button type="button" class="wr-btn pri" data-token-copy>Copy</button><button type="button" class="wr-btn" data-token-done>Done</button></div></div>` : '';
   const rows = v.rows.map((a) => `<div class="wr-card"><div class="wr-row"><span class="wr-ico" aria-hidden="true">🔑</span>
       <div class="wr-l"><b>${esc(a.name)}</b> <small>${esc(a.kind)} · ${esc(a.resource)}</small><small>${esc(a.scopes)}</small>
-      <small class="wr-muted">made ${esc(a.created)}${a.expires ? ` · expires ${esc(a.expires)}` : ''}</small></div>
+      <small class="wr-muted">made ${esc(a.created)}${a.times.map((t) => ` · ${esc(t.label)} ${esc(t.at)}`).join('')}</small></div>
       <button type="button" class="wr-btn danger" data-revoke="${esc(a.id)}">${s.confirm === a.id ? 'Yes, revoke' : 'Revoke'}</button></div></div>`).join('');
   return `${once}<p class="wr-muted">Tools and MCP apps that can act as you, without your password. Revoking one stops it at once; your Studio sign-in, and this app, stay signed in.</p>
     <div class="wr-h">Authorizations</div>

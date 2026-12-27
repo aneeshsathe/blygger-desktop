@@ -271,9 +271,17 @@ pub(crate) fn parse_link_destination(
                         str: unescape_all(&str[start + 1..pos]).into_owned(),
                     });
                 }
+                // markdown-it 15.2: a backslash escapes ASCII punctuation
+                // only; before anything else it is the destination's own,
+                // and what follows is read as itself (a newline ends it).
                 Some('\\') => {
-                    let x = chars.next()?;
-                    pos += 1 + x.len_utf8();
+                    pos += 1;
+                    if let Some(&x) = chars.peek()
+                        && x.is_ascii_punctuation()
+                    {
+                        chars.next();
+                        pos += 1;
+                    }
                 }
                 Some(x) => {
                     pos += x.len_utf8();
@@ -286,15 +294,16 @@ pub(crate) fn parse_link_destination(
             match chars.next() {
                 // space + ascii control characters
                 Some('\0'..=' ' | '\x7f') | None => break,
+                // markdown-it 15.2: a backslash escapes ASCII punctuation
+                // only; before anything else (a space, a newline) it is the
+                // destination's own, and what follows is read as itself.
                 Some('\\') => {
-                    match chars.next() {
-                        // markdown-it 15: the backslash is the
-                        // destination's; the space ends it.
-                        Some(' ') | None => {
-                            pos += 1;
-                            break;
-                        }
-                        Some(x) => pos += 1 + x.len_utf8(),
+                    pos += 1;
+                    if let Some(&x) = chars.peek()
+                        && x.is_ascii_punctuation()
+                    {
+                        chars.next();
+                        pos += 1;
                     }
                 }
                 Some('(') => {
