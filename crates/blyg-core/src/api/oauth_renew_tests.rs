@@ -90,7 +90,11 @@ fn a_grant_past_its_old_deadline_is_still_renewed() {
     assert_eq!(server.asked().len(), 1, "one refresh");
     let g = session.grant();
     assert_eq!(token, g.access);
-    assert_eq!(g.refresh.as_deref(), Some("refresh-2"), "the rotation is kept");
+    assert_eq!(
+        g.refresh.as_deref(),
+        Some("refresh-2"),
+        "the rotation is kept"
+    );
     assert!(
         g.deadline >= at + 89 * DAY,
         "the listed end moved with the refresh: {}",

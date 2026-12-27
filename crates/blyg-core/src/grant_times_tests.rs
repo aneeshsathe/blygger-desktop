@@ -101,8 +101,5 @@ fn the_labels_are_the_studios_words() {
     .iter()
     .map(|l| l.words())
     .collect();
-    assert_eq!(
-        words,
-        ["expires", "ends", "last renewed", "ends if unused"]
-    );
+    assert_eq!(words, ["expires", "ends", "last renewed", "ends if unused"]);
 }
