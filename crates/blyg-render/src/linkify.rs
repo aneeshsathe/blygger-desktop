@@ -1,4 +1,4 @@
-//! A port of linkify-it 6.1.0 (the link detector markdown-it 15's
+//! A port of linkify-it 6.1.2 (the link detector markdown-it 15's
 //! `linkify: true` uses) as the studio configures it (markdown.ts, 0.80.0):
 //! `fuzzyLink: true` and `urlAuth: true` turned back on over linkify-it 6's
 //! defaults, `fuzzyEmail: true`, `fuzzyIP: false`, no `---`, the default
@@ -285,9 +285,12 @@ fn path_step(s: &str, q: usize) -> Option<(usize, usize)> {
         '"' => quoted(s, q, '"').map(|e| (e, 1)),
         '\'' => quoted(s, q, '\'')
             // allow `I'm_king` if no pair found
+            // (linkify-it 6.1.2: or `:` and a letter or digit after it)
             .or_else(|| {
-                next.is_some_and(|n| is_pseudo_letter(n) || n == '-')
-                    .then_some(q + 1)
+                let after = s[q + 1..].chars().nth(1);
+                (next.is_some_and(|n| is_pseudo_letter(n) || n == '-')
+                    || (next == Some(':') && after.is_some_and(|a| a.is_ascii_alphanumeric())))
+                .then_some(q + 1)
             })
             .map(|e| (e, 1)),
         '.' => {
@@ -303,7 +306,8 @@ fn path_step(s: &str, q: usize) -> Option<(usize, usize)> {
                     _ => {}
                 }
             }
-            (next_ok && next != Some('.')).then_some((q + 1, 1))
+            // linkify-it 6.1.2: nor a `.` before `)`.
+            (next_ok && !matches!(next, Some('.' | ')'))).then_some((q + 1, 1))
         }
         '-' => Some((q + run_of(s, q, b'-').min(20), 1)),
         ',' | ';' => next_ok.then_some((q + 1, 1)),
