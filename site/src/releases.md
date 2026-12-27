@@ -5,6 +5,23 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.39.2
+
+Fixes found by looking at the app on screen, which the last few releases
+went without.
+
+### Fixes
+
+- **Set Up Your Blyg… says what each row sets.** Three checkboxes showed a
+  bare "on" or "off" with no name; each now names its setting and explains
+  it. The links field on the first step shows again, and each setting's
+  "current" sits under it.
+- **Theme names aren't cut.** In Blyg › Site… › Appearance, "Same as
+  public" and "Solarized Light" wrap onto a second line instead of ending
+  in "…".
+- **The tour's toolbar step** rings all three groups of the toolbar, and
+  the "studio's words" step reads cleanly.
+
 ## Burrow 0.39.1
 
 A fix for the web app: 0.39.0's web app stopped at "Loading Burrow…" in every
