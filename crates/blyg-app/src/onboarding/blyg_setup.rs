@@ -1102,6 +1102,7 @@ impl MainView {
             let st = steps[step];
             let mut card = div()
                 .id("blyg-setup.fields")
+                .debug_selector(|| "blyg-setup-fields".into())
                 .max_h(len(380.))
                 .scrolls_y()
                 .flex()
@@ -1111,6 +1112,7 @@ impl MainView {
                 .child(muted(st.intro.into()));
             let caption = |key: &'static str| {
                 div()
+                    .debug_selector(move || format!("blyg-setup-label-{key}"))
                     .mt(px(6.))
                     .flex()
                     .gap(px(6.))
@@ -1199,7 +1201,9 @@ impl MainView {
                 }
                 let f = &s.fields;
                 let text_field = |e: &Entity<InputState>| {
-                    kit.input_box(crate::theme_ext::input(e, &p).into_any_element())
+                    div()
+                        .debug_selector(move || format!("blyg-setup-field-{key}"))
+                        .child(kit.input_box(crate::theme_ext::input(e, &p).into_any_element()))
                 };
                 card = match key {
                     "siteTitle" => card.child(caption(key)).child(text_field(&f.title)),
@@ -1210,6 +1214,7 @@ impl MainView {
                         .child(caption("authorLinks"))
                         .child(
                             crate::theme_ext::field_box(div(), kit.theme)
+                                .debug_selector(|| "blyg-setup-field-authorLinks".into())
                                 .h(len(84.))
                                 .px(px(10.))
                                 .py(px(7.))
