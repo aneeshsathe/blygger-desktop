@@ -428,7 +428,7 @@ fn a_switch_that_is_on_can_be_turned_off() {
     assert!(v(b.wr_bg_judge("bgModelImported", "false"))["req"].is_object());
     assert!(READING_JS.contains("${j.enabled ? '' : 'disabled'}"));
     // One write at a time per switch.
-    assert!(READING_JS.contains("if (bgBusy.has(key)) return;"));
+    assert!(READING_JS.contains("if (judgeBusy.has(key)) return;"));
 }
 
 // ------------------------------------------------------------ 7. the theme's name
