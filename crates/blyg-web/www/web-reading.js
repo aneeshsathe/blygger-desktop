@@ -980,7 +980,7 @@ function bgRulesHtml() {
 // --- ut 0.39 --- what is typed in the instruction stays across a redraw
 // until it is saved; a switch is written once at a time.
 let bgDraft = null;
-const bgBusy = new Set();
+const judgeBusy = new Set();
 function bgJudgingHtml() {
   const j = JSON.parse(S.B.wr_bg_judging());
   if (!j.offered) return '';
@@ -992,15 +992,15 @@ function bgJudgingHtml() {
 }
 /** One judging setting to the blyg: `value` is the switch's or the text. */
 async function bgJudge(key, value) {
-  if (bgBusy.has(key)) return;
+  if (judgeBusy.has(key)) return;
   const o = JSON.parse(S.B.wr_bg_judge(key, JSON.stringify(value)));
   if (o.error) { toast(esc(o.error)); redraw(); return; }
   if (o.nothing) { bgDraft = null; toast(esc(o.nothing)); return; }
-  bgBusy.add(key);
+  judgeBusy.add(key);
   const sw = $(`[data-bg-judge="${key}"]`);
   if (sw) sw.disabled = true;
   const r = await call(o.req.method, o.req.path, o.req.body);
-  bgBusy.delete(key);
+  judgeBusy.delete(key);
   if (!S.B.wr_bg_judge_saved(r.status, r.body)) { const er = JSON.parse(S.B.constructor.api_error(r.status, r.body)); toast(esc(er?.text || 'Couldn’t save it'), 4200); }
   else { if (key === 'bgInstruction') bgDraft = null; toast('Saved on your blyg'); }
   redraw();
@@ -1106,7 +1106,7 @@ export function initWebReading() {
     // --- end reader view / changelog ---
     // --- background judging --- a switch (only that key is written).
     if (t.matches('[data-bg-judge]')) {
-      if (bgBusy.has(t.dataset.bgJudge)) { t.checked = !t.checked; return; }
+      if (judgeBusy.has(t.dataset.bgJudge)) { t.checked = !t.checked; return; }
       await bgJudge(t.dataset.bgJudge, t.checked); return;
     }
     // --- background --- a rule on or off (only that key is written).

@@ -5,6 +5,17 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.39.1
+
+A fix for the web app: 0.39.0's web app stopped at "Loading Burrow…" in every
+browser and never opened. 0.39.1 opens again. The desktop app is unchanged.
+
+### Fixes
+
+- **The web app loads.** One of its page files declared the same name twice,
+  so the browser refused to run any of it. The checks now parse every page
+  file the way a browser does, so this can't ship again.
+
 ## Burrow 0.39.0
 
 Studio parity, finished: this release closes the last gaps between Burrow and
