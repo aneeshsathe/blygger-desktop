@@ -1133,6 +1133,7 @@ impl MainView {
                     was != setup_walk::shown(key, &typed)
                 };
                 let row = div()
+                    .debug_selector(move || format!("blyg-setup-meta-{key}"))
                     .flex()
                     .flex_wrap()
                     .gap(px(8.))
@@ -1212,6 +1213,7 @@ impl MainView {
                     "authorBio" => card
                         .child(caption(key))
                         .child(text_field(&f.bio))
+                        .child(meta(key))
                         .child(caption("authorLinks"))
                         .child(
                             crate::theme_ext::field_box(div(), kit.theme)
@@ -1366,7 +1368,11 @@ impl MainView {
                         .child(muted(check_hint(key).into())),
                     _ => card,
                 };
-                card = card.child(meta(key));
+                // The bio's line is drawn under the bio, above the links
+                // that share its arm (0.39: it stood under the links).
+                if key != "authorBio" {
+                    card = card.child(meta(key));
+                }
             }
             if !elsewhere.is_empty() {
                 card = card.child(
