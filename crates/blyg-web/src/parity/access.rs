@@ -85,7 +85,14 @@ struct TokenRow {
     resource: String,
     scopes: String,
     created: String,
-    expires: Option<String>,
+    /// When it ends, in the studio's words (`Authorization::times`).
+    times: Vec<TimeRow>,
+}
+
+#[derive(Serialize)]
+struct TimeRow {
+    label: &'static str,
+    at: String,
 }
 
 #[wasm_bindgen]
@@ -140,7 +147,14 @@ impl Burrow {
                         resource: a.resource.clone(),
                         scopes: a.scope.join(", "),
                         created: day(a.created_at),
-                        expires: a.expires_at.map(day),
+                        times: a
+                            .times()
+                            .into_iter()
+                            .map(|t| TimeRow {
+                                label: t.label.words(),
+                                at: day(t.at),
+                            })
+                            .collect(),
                     })
                     .collect(),
                 None,

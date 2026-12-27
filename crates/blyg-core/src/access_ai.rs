@@ -62,9 +62,84 @@ pub struct Authorization {
     pub scope: Vec<String>,
     /// Unix seconds.
     pub created_at: i64,
-    /// Unix seconds, when the grant ends (30 days for a manual token).
+    /// Unix seconds, when the grant ends: a manual token's fixed end (30
+    /// days); an OAuth grant's moves to 90 days after each refresh (studio
+    /// 0.84). Read it through [`Authorization::times`].
     #[serde(default)]
     pub expires_at: Option<i64>,
+}
+
+/// How long an OAuth grant with offline access lasts unused (studio#245):
+/// each refresh moves its listed end to this far after it.
+const IDLE_SECONDS: i64 = 90 * 86_400;
+/// An access token's life: a grant without offline access ends with it.
+const ACCESS_SECONDS: i64 = 3600;
+/// The studio's slack in telling the two apart.
+const SLACK_SECONDS: i64 = 60;
+
+/// The studio's words for a time Client access shows (`grant-times.ts`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GrantTimeLabel {
+    /// A manual token's fixed end.
+    Expires,
+    /// A grant without offline access, which ends with its access token.
+    Ends,
+    /// An offline grant's last refresh: its listed end less 90 days.
+    LastRenewed,
+    /// An offline grant's listed end, which the next refresh moves.
+    EndsIfUnused,
+}
+
+impl GrantTimeLabel {
+    pub fn words(self) -> &'static str {
+        match self {
+            GrantTimeLabel::Expires => "expires",
+            GrantTimeLabel::Ends => "ends",
+            GrantTimeLabel::LastRenewed => "last renewed",
+            GrantTimeLabel::EndsIfUnused => "ends if unused",
+        }
+    }
+}
+
+/// One time Client access shows for a grant (Unix seconds).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct GrantTime {
+    pub label: GrantTimeLabel,
+    pub at: i64,
+}
+
+impl Authorization {
+    /// When this grant ends, as the studio's Client access says it
+    /// (blygger-studio 0.84 `src/ui/grant-times.ts`, ported as it is). The
+    /// listing carries no offline flag, so an OAuth grant is told apart by
+    /// how far its end lies from its creation: within an hour (and a
+    /// minute), it has no refresh token and ends with its access token;
+    /// further, it lasts while refreshed, and its end less 90 days is its
+    /// last refresh, shown when that is after its creation. A grant from
+    /// before studio#245 can end sooner than 90 days after it was made and
+    /// still be renewed, so it reads as offline too.
+    pub fn times(&self) -> Vec<GrantTime> {
+        let Some(end) = self.expires_at.filter(|&e| e != 0) else {
+            return vec![];
+        };
+        let at = |label| GrantTime { label, at: end };
+        if self.manual {
+            return vec![at(GrantTimeLabel::Expires)];
+        }
+        if end - self.created_at <= ACCESS_SECONDS + SLACK_SECONDS {
+            return vec![at(GrantTimeLabel::Ends)];
+        }
+        let renewed = end - IDLE_SECONDS;
+        let mut times = Vec::with_capacity(2);
+        if renewed > self.created_at + SLACK_SECONDS {
+            times.push(GrantTime {
+                label: GrantTimeLabel::LastRenewed,
+                at: renewed,
+            });
+        }
+        times.push(at(GrantTimeLabel::EndsIfUnused));
+        times
+    }
 }
 
 /// What a manual token is for.

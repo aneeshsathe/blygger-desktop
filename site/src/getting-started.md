@@ -63,7 +63,9 @@ in:
 
 - **Sign in with browser** (the default): your browser
   opens your studio's sign-in and asks you to allow Burrow. Burrow keeps the
-  grant in your Keychain and renews it in the background; after 30 days, or
+  grant in your Keychain and renews it in the background, which keeps it
+  going for as long as you use Burrow. If it goes unused for 90 days (30
+  days after your studio sign-in on a studio before 0.84), or
   if you revoke it (**Blyg › Client Access…** in Burrow, or **More › Client
   access** in the studio), it asks you to sign in again.
 - **API token**: make one in your studio under **More › Client access**
