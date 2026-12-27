@@ -3924,13 +3924,17 @@ fn browser_sign_in_renews_and_revokes() {
         "no retry loop"
     );
 
-    // A grant past its 30-day deadline ends without asking the server.
-    let mut old = grant.clone();
+    // A grant past the end its token names is still asked about (studio
+    // 0.84: a grant lasts while it is renewed, and an older studio's grant
+    // renews past its 30-day end); only the server's refusal ends it, as
+    // it does this revoked one.
+    let mut old = shared.clone();
     old.deadline = oauth::now_secs() - 1;
-    assert!(matches!(
-        OAuthSession::new(old).access_token(),
-        Err(CoreError::Unauthorized)
-    ));
+    old.expires = oauth::now_secs() + 10;
+    let old = OAuthSession::new(old);
+    assert!(!old.ended(), "a passed end alone doesn't end it");
+    assert!(matches!(old.access_token(), Err(CoreError::Unauthorized)));
+    assert!(old.ended(), "refused: sign in again");
 
     config::delete_credential(store.as_ref(), &e.url).unwrap();
     assert!(store.get(&grant_key(&e.url)).unwrap().is_none());
