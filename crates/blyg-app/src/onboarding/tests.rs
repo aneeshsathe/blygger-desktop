@@ -819,6 +819,52 @@ fn the_tours_rings_follow_the_bars_at_larger_text(cx: &mut TestAppContext) {
     }
 }
 
+/// --- 0.39 scenes --- The toolbar step's ring goes round the three groups'
+/// grounds (it stopped at Publish's right edge, the last group's ground
+/// about 10 pt past it), and it is the one ring: the button ring the
+/// step's `button` draws elsewhere would ring Publish inside it, and stood
+/// out past the short ring's edge.
+#[gpui_kit::test]
+fn the_toolbar_steps_one_ring_holds_every_group(cx: &mut TestAppContext) {
+    let mut e = setup_tour(cx, Samples::Without);
+    show_tutorial(&mut e, Samples::Without);
+    for (w, percent) in [(1100., 100.), (1400., 100.), (1600., 150.)] {
+        e.cx
+            .simulate_resize(gpui_kit::size(gpui_kit::px(w), gpui_kit::px(800.)));
+        let scale = crate::type_scale::UiScale::from_percent(percent);
+        e.view
+            .update_in(e.cx, |v, window, cx| v.set_ui_scale(scale, window, cx));
+        enter(&mut e, "toolbar-groups");
+        settle(&mut e);
+        e.cx.update(|window, _| window.refresh());
+        e.cx.run_until_parked();
+        let (x, y, rw, rh) = ring_now(&mut e, Region::Toolbar)
+            .unwrap_or_else(|| panic!("no ring at {w} pt, {percent}%"));
+        let mut groups = 0;
+        for g in 0..crate::app::toolbar::GROUP_NAMES.len() {
+            let sel: &'static str = format!("tb-group-{g}").leak();
+            let Some(b) = e.cx.debug_bounds(sel) else {
+                continue;
+            };
+            groups += 1;
+            let inside = f32::from(b.left()) >= x - 0.5
+                && f32::from(b.right()) <= x + rw + 0.5
+                && f32::from(b.top()) >= y - 0.5
+                && f32::from(b.bottom()) <= y + rh + 0.5;
+            assert!(
+                inside,
+                "{w} pt, {percent}%: {sel} {b:?} is outside the ring ({x}, {y}) {rw}×{rh}"
+            );
+        }
+        assert!(groups >= 2, "{w} pt: the toolbar's groups are drawn");
+        assert!(
+            e.cx.debug_bounds("tutorial-toolbar").is_none(),
+            "{w} pt, {percent}%: a second ring, round Publish"
+        );
+        assert!(e.cx.debug_bounds("tutorial-ring").is_some(), "the ring");
+    }
+}
+
 fn tour_done(e: &mut Env) -> bool {
     e.view.read_with(e.cx, |v, _| {
         v.onboarding.tutorial.as_ref().is_some_and(|t| t.done)

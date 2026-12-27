@@ -293,3 +293,30 @@ const QUOTED_NOT_LABELS: &[&str] = &[
     "R · 2",    // the ring's reply count, likewise
     "+2 parts", // a thread's parts, counted (`parts_label`)
 ];
+
+/// --- 0.39 scenes --- A step's words never put a full stop after an
+/// ellipsis ("Blyg › Log Out…." read as a typo), nor four dots: a menu item
+/// ending "…" at a sentence's end takes no stop, so the sentence is
+/// written so one doesn't end there. The tours' titles and blurbs too.
+#[test]
+fn no_step_puts_a_full_stop_after_an_ellipsis() {
+    let mut bad = Vec::new();
+    for s in STEPS {
+        for (field, t) in texts(s) {
+            for p in [Platform::Mac, Platform::Windows] {
+                let text = t.on(p);
+                if text.contains("….") || text.contains("....") {
+                    bad.push(format!("{} {field} ({p:?}): {text}", s.id));
+                }
+            }
+        }
+    }
+    for t in super::steps::TOURS {
+        for (field, text) in [("title", t.title), ("blurb", t.blurb)] {
+            if text.contains("….") || text.contains("....") {
+                bad.push(format!("tour {} {field}: {text}", t.id));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "a full stop after an ellipsis: {bad:#?}");
+}
