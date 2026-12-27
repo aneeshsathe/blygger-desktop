@@ -1,0 +1,12 @@
+{
+  "name": "md152_linkify_in_sup",
+  "kind": "fragment",
+  "md": "d ^http://a.example/^ e and ^https://b.example/x^y and x^http://c.example/^ and z ^http://d.example/p^q^",
+  "html": "<p>d <sup>http://a.example/</sup> e and <sup>https://b.example/x</sup>y and x<sup>http://c.example/</sup> and z <sup>http://d.example/p</sup>q^</p>\n",
+  "tk": {
+    "scopes": [],
+    "errors": []
+  },
+  "transclusions": [],
+  "errors": []
+}

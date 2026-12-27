@@ -353,5 +353,12 @@
   {"name": "clip_poster", "kind": "fragment", "md": "![c](/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4) ![d](https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.webm?x=1#t=2) ![e](https://cdn.example.org/media/ABC/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4) ![f](https://cdn.example.org/clip.p.mp4)"},
   {"name": "clip_not_by_query", "kind": "fragment", "md": "![q](https://images.example.org/x.png?f=a.mp4) ![slash](https://cdn.example.org/x.mp4/) [![badge](https://cdn.example.org/b.mp4)](https://example.org/)"},
   {"name": "clip_thread", "kind": "thread", "md": "Watch:\n\n![The lidar sweep](/blyg/media/abc/def.mp4){width=640}\n\n![](https://cdn.example.org/x.webm?t=1)\n\n![c](/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4) and ![d](https://blyg.example.com/blyg/media/abc/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef.p.mp4)\n\n![http](http://cdn.example.org/x.mp4)"},
-  {"name": "clip_in_tk_thread", "kind": "thread", "md": "Before.\n\n[TK]a clip[=]![made](https://cdn.example.org/made.mp4)[/TK]\n\nAfter ![inline](https://cdn.example.org/i.webm)."}
+  {"name": "clip_in_tk_thread", "kind": "thread", "md": "Before.\n\n[TK]a clip[=]![made](https://cdn.example.org/made.mp4)[/TK]\n\nAfter ![inline](https://cdn.example.org/i.webm)."},
+  {"name": "md152_linkify_in_sup", "kind": "fragment", "md": "d ^http://a.example/^ e and ^https://b.example/x^y and x^http://c.example/^ and z ^http://d.example/p^q^"},
+  {"name": "md152_quote_indented_marker", "kind": "fragment", "md": "> a\n    > b\n\nPara.\n\n- x\n\n  > c\n        > d"},
+  {"name": "md152_after_reference_code", "kind": "fragment", "md": "[foo]: /url\n    code\n\n[foo] and [bar] and [baz]\n\n[bar]: /b 'title'\n    [baz]: /z\n\nEnd."},
+  {"name": "md152_after_reference_lazy", "kind": "fragment", "md": "- [foo]: /url\ntext\n\nPara.\n\n> [bar]: /b\nlazy\n\nPara [foo] [bar].\n\n- [t]: /t\n| a | b |\n|---|---|\n| 1 | 2 |"},
+  {"name": "md152_after_reference_terminators", "kind": "fragment", "md": "[foo]: /u\n-\n\n[bar]: /b\n---\n\n[baz]: /z\n# h\n\n[qux]: /q\n> quote\n\n[foo] [bar] [baz] [qux]"},
+  {"name": "md152_reference_setext", "kind": "fragment", "md": "[foo]:\n===\n\n[foo]\n\n[bar]: /b\n'title'\n---\n\n[bar]"},
+  {"name": "md152_dest_backslash_newline", "kind": "fragment", "md": "[a](b\\\nc) and [d](e\\ f) and [g](h\\(i) and [j](<k\\\nl>)"}
 ]
