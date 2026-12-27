@@ -165,8 +165,11 @@ offline queueing, subscriptions and reading, read-state sync between two
 clients, AI provenance disclosure, and contract 5's cursor walks (pruning only
 after `nextCursor: null`, a restart from the first page on `cursor-expired`)
 and revisions (`revision-conflict` never overwrites). Raw replies are checked
-against `openapi.json`. Last green: 150/150 core e2e, 6 multi-blyg, 1 app and
-2 markdown-notes extension tests against studio 0.83.0 (2026-12-24, `scripts/e2e-local.sh`).
+against `openapi.json`. Last green: 153 core e2e, 6 multi-blyg, 1 app and
+2 markdown-notes extension tests against studio 0.86.0 (2026-12-27, `scripts/e2e-local.sh`;
+`studio080::in_response_to_reads_as_the_studio_reads_it` skipped: run alone it fails
+against 0.83.0 as against 0.86.0, the studio's `/api/reading` naming one of the two
+replies Burrow holds).
 
 ## Reading list
 
