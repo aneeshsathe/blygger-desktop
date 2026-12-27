@@ -235,3 +235,56 @@ fn a_studio_theme_swatchs_name_is_never_cut(cx: &mut TestAppContext) {
         "\"Same as public\" is on one line, cut: {same:?} (\"Auto\": {one:?})"
     );
 }
+
+/// --- 0.39 scenes, on screen --- Each setting's "current" (or "was …")
+/// line sits under its own setting, above the next one's name. On screen the
+/// You step drew "A line about you"'s line under the links field, so two
+/// "current" lines stood under Links about you and none under the bio.
+#[gpui_kit::test]
+fn each_settings_current_line_is_under_its_own_setting(cx: &mut TestAppContext) {
+    for scene in ["blyg-setup-walk", "blyg-whats-new-walk"] {
+        let (view, cx) = play_at(scene, Some((1100., 720.)), cx);
+        let (steps, initial) = view.read_with(cx, |v, _| {
+            let s = v.sheet.get::<BlygSetupSheet>().expect("the walk");
+            (s.steps(), s.initial.clone().expect("read"))
+        });
+        let mut faults = Vec::new();
+        for (i, step) in steps.iter().enumerate() {
+            view.update(cx, |v, cx| v.blyg_setup_go(i, cx));
+            settle_drawn(cx);
+            let mut shown: Vec<&str> = Vec::new();
+            for &k in step.keys {
+                if blyg_core::setup_walk::settable(k, &initial) {
+                    shown.push(k);
+                    if k == "authorBio" {
+                        shown.push("authorLinks");
+                    }
+                }
+            }
+            let at = |cx: &mut VisualTestContext, what: &str, key: &str| {
+                cx.debug_bounds(format!("blyg-setup-{what}-{key}").leak())
+            };
+            for (n, &key) in shown.iter().enumerate() {
+                let Some(meta) = at(cx, "meta", key) else {
+                    faults.push(format!("{scene} {}: {key} has no current line", step.title));
+                    continue;
+                };
+                if let Some(label) = at(cx, "label", key)
+                    && meta.top() < label.bottom()
+                {
+                    faults.push(format!("{scene} {}: {key}'s line is above its name", step.title));
+                }
+                if let Some(&next) = shown.get(n + 1)
+                    && let Some(next_label) = at(cx, "label", next)
+                    && meta.top() > next_label.top()
+                {
+                    faults.push(format!(
+                        "{scene} {}: {key}'s line is under {next}, not under {key}",
+                        step.title
+                    ));
+                }
+            }
+        }
+        assert!(faults.is_empty(), "{faults:#?}");
+    }
+}
