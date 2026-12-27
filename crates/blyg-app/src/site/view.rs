@@ -543,7 +543,9 @@ impl MainView {
                     .debug_selector(move || label_selector.clone())
                     .ui_text(TextSize::Small)
                     .text_color(if on { p.ink } else { p.muted })
-                    .truncate()
+                    // A long name ("Same as public", "Solarized Light")
+                    // goes onto a second line rather than being cut.
+                    .text_center()
                     .max_w(px(76.))
                     .child(label.to_string()),
             )
