@@ -1023,6 +1023,10 @@ impl BrowserSignIn {
 mod permission_tests;
 
 #[cfg(test)]
+#[path = "oauth_renew_tests.rs"]
+mod renew_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 

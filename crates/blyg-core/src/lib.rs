@@ -20,6 +20,8 @@ pub mod dictionary; // --- dictionary --- (studio 0.69, contract 6.2.0)
 pub mod discover; // --- discover --- (studio 0.60, desktop only)
 pub mod editorial; // --- editorial queue --- (studio 0.79, contract 7.6.0)
 pub mod floor;
+#[cfg(test)]
+mod grant_times_tests;
 pub mod generate; // --- studio 0.71 --- generate on the blyg, its checkpoint (contract 6.3.0)
 pub mod grammar;
 pub mod helpers; // --- helpers --- catch-up summary (studio 0.69)

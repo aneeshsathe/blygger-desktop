@@ -539,7 +539,30 @@ fn access_lists_the_grants() {
     assert_eq!(view["rows"][1]["kind"], "OAuth");
     assert_eq!(view["rows"][0]["scopes"], "owner:read");
     assert_eq!(view["rows"][0]["created"], "6 Nov 2026");
-    assert_eq!(view["rows"][0]["expires"], "6 Dec 2026");
+    // The studio's words for when each grant ends (studio 0.84,
+    // `grant-times.ts`): a manual token expires; an OAuth grant ends if
+    // unused, 90 days after its last renewal.
+    assert_eq!(
+        view["rows"][0]["times"],
+        json!([{ "label": "expires", "at": "6 Dec 2026" }])
+    );
+    assert_eq!(
+        view["rows"][1]["times"],
+        json!([{ "label": "ends if unused", "at": "6 Dec 2026" }])
+    );
+    assert!(view["rows"][0].get("expires").is_none());
+    // Renewed 12 days after it was made: it says so.
+    let mut renewed = grant("g3", "Sample agent", false);
+    renewed["expiresAt"] = json!(1_793_966_400_i64 + 102 * 86_400);
+    let mut b = own(&[]);
+    b.acc_loaded(200, &json!({ "items": [renewed] }).to_string());
+    assert_eq!(
+        v(b.acc_view())["rows"][0]["times"],
+        json!([
+            { "label": "last renewed", "at": "18 Nov 2026" },
+            { "label": "ends if unused", "at": "16 Feb 2027" }
+        ])
+    );
     assert_eq!(view["scopes"].as_array().unwrap().len(), 5);
     // No client access on this blyg.
     let mut b = own(&[]);

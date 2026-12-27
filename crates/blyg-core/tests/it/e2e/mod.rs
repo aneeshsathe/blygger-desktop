@@ -3798,9 +3798,11 @@ fn browser_sign_in_renews_and_revokes() {
         "offline_access gives a refresh token"
     );
     assert!(grant.expires > now + 3000 && grant.expires <= now + 3600 + 5);
+    // Studio 0.84 (studio#245): a grant with offline_access has no fixed
+    // end; it is listed until 90 days after its last refresh.
     assert!(
-        grant.deadline > now + 29 * 86400 && grant.deadline <= now + 30 * 86400 + 5,
-        "the grant ends within 30 days"
+        grant.deadline > now + 89 * 86400 && grant.deadline <= now + 90 * 86400 + 5,
+        "the grant ends after 90 days without a refresh"
     );
     assert!(grant.resource.ends_with("/api"), "{}", grant.resource);
     let debug = format!("{grant:?}");
@@ -3853,10 +3855,18 @@ fn browser_sign_in_renews_and_revokes() {
     assert_ne!(renewed.access, grant.access);
     assert_ne!(renewed.refresh, grant.refresh, "the refresh token rotates");
     assert!(renewed.expires > oauth::now_secs() + 3000);
-    assert_eq!(
-        renewed.deadline, grant.deadline,
-        "renewal never extends the grant"
+    assert!(
+        renewed.deadline >= grant.deadline && renewed.deadline > oauth::now_secs() + 89 * 86400,
+        "each refresh moves the grant's end to 90 days later"
     );
+    // The renewal kept offline_access (Burrow sends no scope; one that
+    // dropped it would be refused with invalid_scope): it can renew again.
+    assert!(
+        renewed.scope.split(' ').any(|s| s == "offline_access"),
+        "{}",
+        renewed.scope
+    );
+    assert!(renewed.refresh.is_some());
 
     // A 401 (the server no longer takes the access token) renews and retries.
     let mut rejected = renewed.clone();

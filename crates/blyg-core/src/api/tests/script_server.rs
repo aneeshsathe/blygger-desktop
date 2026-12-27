@@ -2,8 +2,10 @@
 //! a status a real studio only gives in a state that is hard to stage: a
 //! cursor minted before the studio was upgraded (`api/cursor_restart_tests.rs`,
 //! `sync/cursor_restart_tests.rs`). Each request's target (path and query)
-//! is recorded and answered by the test's own function; every answer
-//! closes its connection. Not a studio model: anything a real studio can
+//! is recorded (with its body) and answered by the test's own function;
+//! every answer closes its connection. Also an OAuth token endpoint in a
+//! state no studio can be put in on demand (`api/oauth_renew_tests.rs`: a
+//! grant past the deadline an older studio set). Not a studio model: anything a real studio can
 //! be made to do is tested against one (`tests/it/e2e`).
 
 use std::io::{Read, Write};
@@ -15,6 +17,7 @@ use std::sync::{Arc, Mutex};
 pub(crate) struct Scripted {
     pub url: String,
     asked: Arc<Mutex<Vec<String>>>,
+    bodies: Arc<Mutex<Vec<String>>>,
 }
 
 impl Scripted {
@@ -24,6 +27,8 @@ impl Scripted {
         let url = format!("http://127.0.0.1:{}", l.local_addr().unwrap().port());
         let asked = Arc::new(Mutex::new(Vec::new()));
         let log = asked.clone();
+        let bodies = Arc::new(Mutex::new(Vec::new()));
+        let sent = bodies.clone();
         std::thread::spawn(move || {
             for s in l.incoming() {
                 let Ok(mut s) = s else { continue };
@@ -35,9 +40,29 @@ impl Scripted {
                         Ok(n) => got.extend_from_slice(&buf[..n]),
                     }
                 }
-                let head = String::from_utf8_lossy(&got);
+                let end = got
+                    .windows(4)
+                    .position(|w| w == b"\r\n\r\n")
+                    .map_or(got.len(), |i| i + 4);
+                let head = String::from_utf8_lossy(&got[..end]).to_string();
+                let length = head
+                    .lines()
+                    .filter_map(|l| l.split_once(':'))
+                    .find(|(k, _)| k.trim().eq_ignore_ascii_case("content-length"))
+                    .and_then(|(_, v)| v.trim().parse::<usize>().ok())
+                    .unwrap_or(0);
+                let mut body = got[end..].to_vec();
+                while body.len() < length {
+                    match s.read(&mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(n) => body.extend_from_slice(&buf[..n]),
+                    }
+                }
                 let target = head.split_whitespace().nth(1).unwrap_or("").to_string();
                 log.lock().unwrap().push(target.clone());
+                sent.lock()
+                    .unwrap()
+                    .push(String::from_utf8_lossy(&body).to_string());
                 let (status, body) = answer(&target);
                 let _ = write!(
                     s,
@@ -47,7 +72,12 @@ impl Scripted {
                 );
             }
         });
-        Scripted { url, asked }
+        Scripted { url, asked, bodies }
+    }
+
+    /// The request bodies so far, in order (empty for a GET).
+    pub fn bodies(&self) -> Vec<String> {
+        self.bodies.lock().unwrap().clone()
     }
 
     /// The targets asked so far, in order.

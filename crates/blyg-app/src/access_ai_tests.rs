@@ -556,3 +556,42 @@ fn client_access_shows_authorizations_and_revoke_all(cx: &mut TestAppContext) {
     });
     assert!(all, "it asks about all of them");
 }
+
+/// Each grant's line says when it ends in the studio's words (studio 0.84,
+/// `grant-times.ts`): a manual token expires; an OAuth grant with offline
+/// access was last renewed at its listed end less 90 days, and ends if
+/// unused; one without ends with its hour.
+#[test]
+fn a_grants_line_says_when_it_ends_as_the_studio_does() {
+    use super::access::when_line;
+    use blyg_core::access_ai::Authorization;
+    const DAY: i64 = 86_400;
+    let now = 100 * DAY;
+    let row = |manual: bool, created_at: i64, expires_at: Option<i64>| Authorization {
+        id: "g1".into(),
+        client_id: "client-g1".into(),
+        name: "Sample tool".into(),
+        manual,
+        resource: "https://blyg.example.com/api".into(),
+        scope: vec!["owner:read".into()],
+        created_at,
+        expires_at,
+    };
+    assert_eq!(
+        when_line(&row(true, now - 2 * DAY, Some(now + 28 * DAY)), now),
+        "made 2 days ago · expires in 28 days"
+    );
+    assert_eq!(
+        when_line(&row(false, now - 20 * DAY, Some(now + 87 * DAY)), now),
+        "made 20 days ago · last renewed 3 days ago · ends if unused in 87 days"
+    );
+    assert_eq!(
+        when_line(&row(false, now, Some(now + 90 * DAY)), now),
+        "made today · ends if unused in 90 days"
+    );
+    assert_eq!(
+        when_line(&row(false, now, Some(now + 3600)), now),
+        "made today · ends today"
+    );
+    assert_eq!(when_line(&row(false, now, None), now), "made today");
+}
