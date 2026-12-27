@@ -5,6 +5,41 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.40.0
+
+Parity with Blygger Studio 0.86. Signing in to your blyg now lasts as long
+as you keep using it, and Client Access says so in the studio's words. Your
+posts' preview renders as studio 0.86 does. Burrow now targets studio 0.86.0;
+nothing changes in what your blyg needs. None of it was checked on a screen
+before release; see the notes at the end.
+
+**Sign-ins that last while used.** From studio 0.84, a browser sign-in no
+longer ends on a fixed date. Each time Burrow renews its access, the end
+moves to 90 days later, so a sign-in you use never runs out. Burrow no longer
+gives up a sign-in at its old end date either: only your blyg refusing a
+renewal ends it, and a sign-in an older studio approved keeps working past
+its old 30 days.
+
+**Client Access says when.** **Blyg › Client Access…**, and Client access in
+the web app, show each sign-in's **last renewed** and **ends if unused**
+dates, as the studio's own page does. A manual token keeps its fixed
+**expires** date.
+
+**The preview matches the studio.** The preview follows the studio's newer
+markdown: a web address inside `^…^` stops at the closing `^`, a `>` indented
+four spaces or more stays part of the paragraph above it, a `.` before `)`
+ends a linked address, and a few rarer cases around link definitions read as
+the studio reads them.
+
+The tour has a step for sign-ins that last: **Help › Burrow Tutorial** (the
+Your blyg tour), or the What's new card after updating.
+
+**Not checked on a screen.** Everything above passed the automated tests.
+Nothing in this release was looked at running: not Client Access's new dates
+on the desktop or in the web app, not the tour step, and no renewal past an
+old 30-day end was watched in the app. It wasn't looked at on Windows or with
+a screen reader either.
+
 ## Burrow 0.39.2
 
 Fixes found by looking at the app on screen, which the last few releases

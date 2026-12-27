@@ -22,6 +22,74 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.40.0] - 2026-12-27
+
+Parity with Blygger Studio 0.86.0, which Burrow now targets (contract 7.10.0,
+unchanged, so nothing changes in what a blyg needs). A browser sign-in lasts
+while it is used: Burrow renews a grant past the end its token names and gives
+it up only when the blyg refuses a renewal, and Client Access, on the desktop
+and in the web app, says each grant's "last renewed" and "ends if unused" as
+studio 0.84 does. The preview renders as studio 0.85 and 0.86 do (markdown-it
+15.2.1, linkify-it 6.1.2; 363 parity cases). The tour has a step for it.
+Nothing was looked at on a screen; see Not verified.
+
+### Changed
+- **Browser sign-in: a grant is renewed until the blyg refuses it.** Burrow
+  no longer treats the end an access token names as final: a grant an older
+  studio approved can be renewed past its old 30-day end on studio 0.84,
+  and each renewal moves the end to 90 days later. Renewals keep the
+  `offline_access` permission (Burrow sends no narrower scope), which studio
+  0.84 requires.
+- **Client access: each grant says when it ends in the studio's words.**
+  From studio 0.84 an OAuth grant lasts while its client keeps renewing it
+  and ends after 90 days without a renewal. Blyg › Client Access… and the
+  web app's Client access now show a manual token's "expires" date, and an
+  OAuth grant's "last renewed" and "ends if unused" dates, as the studio's
+  own page does (`blyg_core::access_ai::Authorization::times`).
+- **Preview: renders as studio 0.85 and 0.86 do (markdown-it 15.2.1,
+  linkify-it 6.1.2).** A web address inside `^…^` stops at the closing
+  `^`; a `>` indented four or more spaces continues the paragraph above
+  it; the line after a link definition is a paragraph unless a block that
+  may interrupt one starts there; `===` or `-` under a definition ends it;
+  a backslash before a newline in a link address is no escape; and a `.`
+  before `)` ends a linked address. The parity fixtures are regenerated
+  from studio 0.86.0: 363 cases. `docs/RENDER.md` has the details.
+- **Target studio: 0.86.0** (contract 7.10.0, unchanged from 0.83).
+
+### Added
+- **Tour: a step for sign-ins that last while used.** Help › Burrow
+  Tutorial's Your blyg tour, and the What's new card after updating, open
+  Blyg › Client Access… and say that a sign-in lasts as long as it's used,
+  that Client Access shows when each was last renewed and when it ends if
+  unused, and that a manual token still expires (`onboarding/steps.rs`,
+  `grants-renew`).
+
+### Development
+- **e2e: a grant past the end its token names is asked about, and ends
+  only when the server refuses it** (studio 0.84). Last green run: 153 core
+  e2e, 6 multi-blyg, 1 app and 2 markdown-notes extension tests against
+  studio 0.86.0 (`docs/CORE.md`).
+- **e2e: the reply test compares the studio's Raw lens.** The studio
+  places a reply in Background as `superseded` when its blyg publishes
+  another within three minutes and the two `created` seconds differ, so
+  its Feed named one of the two replies Burrow holds. The test now reads
+  `/api/reading?raw=true` and checks that a reply missing from the Feed is
+  in Background as superseded; its diagnostic no longer asks
+  `/api/reading/imported` for a `sub` the contract doesn't take
+  (`studio080::in_response_to_reads_as_the_studio_reads_it`).
+- **Sample data: client access follows studio 0.84.** The fake blyg's
+  browser sign-ins (`BLYGGER_FAKE=1`, the `aa-access` scene) say "last
+  renewed" and end about 90 days out, and its manual token keeps a fixed
+  30-day "expires"; Burrow's own sign-in said "ends if unused in 17 days",
+  the old 30-day rule (`fake/access_ai_seed.rs`).
+
+### Not verified
+- Nothing in this release was looked at running: not Client Access's new
+  dates on the desktop (the `aa-access` scene) or in the web app, and not
+  the tour step. No grant was watched being renewed past an old 30-day end
+  in the app; the e2e covers that path against a local studio 0.86.0.
+- Not looked at on Windows or with a screen reader.
+
 ## [0.39.2] - 2026-12-27
 
 ### Fixed
