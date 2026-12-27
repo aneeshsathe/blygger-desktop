@@ -439,6 +439,47 @@ impl MainView {
         .detach();
     }
 
+    /// `BLYGGER_DEMO=blyg-setup-walk` (fake mode): Blyg › Set Up Your Blyg…
+    /// on a sample blyg never set up, the walk at its first step;
+    /// `blyg-whats-new-walk` (`whats_new`): on one set up as of studio
+    /// 0.75.0 whose studio has new settings since, the what's-new walk.
+    /// The sample blyg is told its state first; a real blyg is left alone.
+    pub(crate) fn blyg_setup_demo(
+        &mut self,
+        whats_new: bool,
+        n: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(fake) = self.fake.clone() else {
+            return;
+        };
+        if n != 0 {
+            return;
+        }
+        let (setup, seen) = match whats_new {
+            false => (blyg_core::SetupState::Pending, None),
+            true => (blyg_core::SetupState::Done, Some("0.75.0".to_string())),
+        };
+        // A write names only its keys (the blyg's `PATCH`): the rest stay.
+        let seed = Settings {
+            setup: Some(setup),
+            setup_seen_version: seen,
+            ..Settings::default()
+        };
+        let seeded =
+            cx.background_spawn(async move { blyg_core::Backend::save_settings(&*fake, &seed) });
+        cx.spawn_in(window, async move |this, cx| {
+            let seeded = seeded.await;
+            let _ = this.update_in(cx, |v, window, cx| match seeded {
+                // What the menu item sends (`SetUpBlyg`).
+                Ok(()) => v.open_blyg_setup(false, window, cx),
+                Err(e) => v.show_toast(format!("Couldn't set up the sample blyg: {e}"), None, cx),
+            });
+        })
+        .detach();
+    }
+
     /// Go to step `to` (the steps' count is Review), keeping what was typed.
     pub(crate) fn blyg_setup_go(&mut self, to: usize, cx: &mut Context<Self>) {
         let Some(sheet) = self.sheet.get_mut::<BlygSetupSheet>() else {

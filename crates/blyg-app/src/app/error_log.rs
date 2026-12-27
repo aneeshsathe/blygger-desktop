@@ -642,6 +642,31 @@ impl MainView {
         .detach();
     }
 
+    /// `BLYGGER_DEMO=error-log` (fake mode): the log holding what a user
+    /// meets: the sync failing on an upload (an invented path), and the
+    /// clips `clip-refused` hands the editor, refused; then Help › Error
+    /// Log…. Each goes in as the app logs it (the sync's event, the toast).
+    pub(crate) fn error_log_demo(&mut self, n: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self.fake.is_none() {
+            return;
+        }
+        match n {
+            0 => self.clip_refused_demo(0, window, cx),
+            1 => {
+                self.note_sync_event(
+                    &CoreEvent::Error(
+                        "Couldn't upload media/2026/12/harbour-walk.jpg: HTTP 503 from blyg.example.com"
+                            .into(),
+                    ),
+                    cx,
+                );
+                self.clip_refused_demo(1, window, cx);
+            }
+            2 => self.toggle_error_log(window, cx),
+            _ => {}
+        }
+    }
+
     fn press_error_log(&mut self, press: Press, window: &mut Window, cx: &mut Context<Self>) {
         match press {
             Press::Copy => self.copy_error_log(cx),

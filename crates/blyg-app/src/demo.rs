@@ -258,6 +258,11 @@ impl MainView {
             // saying whether Saved reached the blyg is.
             (Scene::SavedSheet, 0) => self.toggle_shelf_sheet(window, cx),
             (Scene::SettingsPreview, n) => self.settings_preview_demo(n, window, cx), // --- preview ---
+            // --- 0.39 scenes --- (each in its feature's file)
+            (Scene::BlygSetupWalk, n) => self.blyg_setup_demo(false, n, window, cx),
+            (Scene::BlygWhatsNewWalk, n) => self.blyg_setup_demo(true, n, window, cx),
+            (Scene::ClipRefused, n) => self.clip_refused_demo(n, window, cx),
+            (Scene::ErrorLog, n) => self.error_log_demo(n, window, cx),
             // --- themes --- chrome surfaces, for the theme audit's captures.
             // A toast with a second line (shown late, so it's up at capture).
             (Scene::Toast, 0) => self.demo_open("01J9QK3", window, cx),

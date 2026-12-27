@@ -199,6 +199,7 @@ impl MainView {
                             // Above it, the sheet scrolls as one.
                             .when(!above, |d| d.flex_1().pl(px(14.)))
                             .scrolls_y_when(!above)
+                            .track_scroll(&s.scroll)
                             .pr(px(6.))
                             .child(section),
                     ),

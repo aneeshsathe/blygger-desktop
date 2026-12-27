@@ -109,7 +109,11 @@ fn setup_walk(view: &Entity<MainView>, cx: &mut VisualTestContext) -> (usize, bo
 #[gpui_kit::test]
 fn blyg_setup_walk_opens_on_its_first_step(cx: &mut TestAppContext) {
     let (view, cx) = play("blyg-setup-walk", cx);
-    assert_eq!(setup_walk(&view, cx), (0, false), "every step, from the first");
+    assert_eq!(
+        setup_walk(&view, cx),
+        (0, false),
+        "every step, from the first"
+    );
 }
 
 #[gpui_kit::test]
@@ -124,7 +128,10 @@ fn clip_refused_names_both_clips_in_a_notice_that_stays(cx: &mut TestAppContext)
     let (text, sub, sticky) = toast(&view, cx);
     assert_eq!(text, "Can't attach that");
     assert!(sub.contains(".mov is HEVC"), "{sub}");
-    assert!(sub.contains("Largest clip"), "the one over the limit: {sub}");
+    assert!(
+        sub.contains("Largest clip"),
+        "the one over the limit: {sub}"
+    );
     assert!(sticky, "it stays until it's read");
 }
 

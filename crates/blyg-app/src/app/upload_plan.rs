@@ -338,4 +338,81 @@ impl MainView {
             cx,
         );
     }
+
+    /// `BLYGGER_DEMO=clip-refused` (fake mode): clips on (7 MB), a draft
+    /// open, then two iPhone clips handed to the editor as Edit › Attach
+    /// Image or Video… hands them ([`demo_clips`]): one HEVC, one H.264
+    /// over the limit. Nothing goes, and "Can't attach that" names both.
+    pub(crate) fn clip_refused_demo(
+        &mut self,
+        n: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(fake) = self.fake.clone() else {
+            return;
+        };
+        match n {
+            0 => {
+                fake.set_clip_settings(Some(ClipSettings {
+                    mb: Some(7),
+                    max: Some(100),
+                    ceiling: Some(49),
+                }));
+                self.open(&blyg_core::LocalId("01J9QK3".into()), window, cx);
+            }
+            1 => match demo_clips() {
+                Ok(paths) => self.attach_paths(paths, window, cx),
+                Err(e) => self.show_toast(format!("Couldn't make the sample clips: {e}"), None, cx),
+            },
+            _ => {}
+        }
+    }
+}
+
+/// The sample clips of `clip-refused`, made in a folder of the system's
+/// temporary one (never a real file): "Lin at the lake.mov", HEVC, and
+/// "Harbour walk.mov", H.264 at 12 MB (the size a sparse file's metadata
+/// says: a clip over the limit is never read, `plan`).
+fn demo_clips() -> std::io::Result<Vec<std::path::PathBuf>> {
+    let dir = std::env::temp_dir().join(format!("burrow-demo-clips-{}", std::process::id()));
+    std::fs::create_dir_all(&dir)?;
+    let hevc = dir.join("Lin at the lake.mov");
+    std::fs::write(&hevc, demo_mov(b"hvc1"))?;
+    let big = dir.join("Harbour walk.mov");
+    std::fs::write(&big, demo_mov(b"avc1"))?;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(&big)?
+        .set_len(12 * 1024 * 1024)?;
+    Ok(vec![hevc, big])
+}
+
+/// A QuickTime file as an iPhone writes one, as the tests make it
+/// (`attach_mov_tests.rs`): `ftyp qt  `, the media data, then `moov` with
+/// one video track whose first sample entry is `codec`.
+fn demo_mov(codec: &[u8; 4]) -> Vec<u8> {
+    fn qt_box(kind: &[u8; 4], body: &[u8]) -> Vec<u8> {
+        let mut b = u32::try_from(body.len() + 8)
+            .unwrap_or(u32::MAX)
+            .to_be_bytes()
+            .to_vec();
+        b.extend_from_slice(kind);
+        b.extend_from_slice(body);
+        b
+    }
+    let mut hdlr = vec![0u8; 8];
+    hdlr.extend_from_slice(b"vide");
+    hdlr.extend_from_slice(&[0u8; 12]);
+    let mut stsd = vec![0, 0, 0, 0, 0, 0, 0, 1];
+    stsd.extend_from_slice(&qt_box(codec, &[0u8; 8]));
+    let minf = qt_box(b"minf", &qt_box(b"stbl", &qt_box(b"stsd", &stsd)));
+    let mdia = qt_box(b"mdia", &[qt_box(b"hdlr", &hdlr), minf].concat());
+    let moov = qt_box(b"moov", &qt_box(b"trak", &mdia));
+    [
+        qt_box(b"ftyp", b"qt  \0\0\0\0qt  "),
+        qt_box(b"mdat", &[0u8; 64]),
+        moov,
+    ]
+    .concat()
 }
