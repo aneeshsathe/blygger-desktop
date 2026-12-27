@@ -21,6 +21,9 @@ Burrow › Settings… (⌘,), or the toolbar's settings button.
 | `settings-count-read` | READ MARKS' own row, "Count an entry as read" (when I see it / when I open it / only when I mark it) and how time on screen is measured |
 | `settings-background-keys` | the keyboard on BACKGROUND's second rule (⇥ until the cursor is on BACKGROUND, below READ MARKS, then →): focus ring, ✓ / ○ off states, Withdrawn shown as fixed |
 | `tb-settings` | the toolbar's way in |
+| `site-studio-theme` | the blyg's own settings: Blyg › Site… › Appearance, scrolled to "Studio theme" and its swatches |
+| `blyg-setup-walk` | Blyg › Set Up Your Blyg… on a blyg never set up: the walk at its first step |
+| `blyg-whats-new-walk` | the same on a blyg whose studio has settings newer than it saw: the what's-new walk, only the steps with new settings |
 
 ```sh
 scripts/verify/burrow-verify.sh run settings-full BLYGGER_DEMO_SCROLL=bottom

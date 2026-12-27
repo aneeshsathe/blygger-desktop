@@ -79,6 +79,8 @@ suggests adding new ones after the generated ones.
 | `aa-dictionary`, `aa-ai` | Blyg › Dictionary… and Blyg › AI on Your Blyg… |
 | `tut-auto-crosspost` | the tour's step on automatic cross-posting |
 | `rd-maths-quote` | a reply to Ada's maths post, a passage selected through a formula |
+| `clip-refused` | an HEVC `.mov` and an H.264 `.mov` over the blyg's 7 MB handed to a draft (sample files in a temporary folder): nothing changes, and the sticky "Can't attach that" names both, with where Burrow sets the limit |
+| `error-log` | Help › Error Log… holding a sync error (an upload's HTTP 503) and those clips' refusal |
 
 The keyed journeys (confirm, esc, publish all, revise; the format keys) are
 typed in `crates/blyg-app/src/writer_flow_tests.rs`.

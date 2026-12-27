@@ -770,8 +770,8 @@ impl FakeBackend {
             .insert(id.clone(), names.iter().map(|n| n.to_string()).collect());
     }
 
-    /// Tests: the clip settings this blyg serves (`None`: none).
-    #[cfg(test)]
+    /// Tests and the `clip-refused` scene: the clip settings this blyg
+    /// serves (`None`: none).
     pub fn set_clip_settings(&self, s: Option<blyg_core::video_clips::ClipSettings>) {
         self.lock().clips = s;
     }

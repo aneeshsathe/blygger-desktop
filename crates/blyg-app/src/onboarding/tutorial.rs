@@ -2533,10 +2533,11 @@ impl MainView {
             t.retries += 1;
             window.request_animation_frame();
         }
-        // The matching toolbar button, a little larger than the button.
+        // The matching toolbar button, a little larger than the button;
+        // not where the ring is round the toolbar already (one ring).
         let toolbar = step
             .button
-            .filter(|_| buttons)
+            .filter(|_| buttons && step.region != Region::Toolbar)
             .and_then(|b| self.toolbar_button_rect(b, window, cx))
             .map(|(x, y, w, h)| (x - 4., y - 4., w + 8., h + 8.));
         Some(

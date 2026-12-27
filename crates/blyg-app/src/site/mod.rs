@@ -151,6 +151,10 @@ pub(crate) struct Sheet {
     /// The avatar just uploaded, as picked (Studio shows it only then too).
     pub(crate) avatar: Option<Arc<Image>>,
     pub(crate) focus: FocusHandle,
+    /// The section's scroll, and where Appearance's "Studio theme" was
+    /// last drawn (`site-studio-theme` scrolls it into view).
+    pub(crate) scroll: ScrollHandle,
+    pub(crate) studio_at: crate::app::onboarding::Mark,
 }
 
 #[derive(Default)]
@@ -319,6 +323,8 @@ impl MainView {
             uploading: false,
             avatar: None,
             focus,
+            scroll: ScrollHandle::new(),
+            studio_at: Default::default(),
         }));
         cx.notify();
         let backend = self.backend.clone();
@@ -757,6 +763,8 @@ impl MainView {
     ) {
         match (s, n) {
             (Scene::SiteNotice, _) => {}
+            // --- 0.39 scenes --- scrolled as far as the studio theme.
+            (Scene::SiteStudioTheme, 2) => self.site_show_studio_theme(cx),
             (_, 0) => self.open_site(window, cx),
             (_, 1) => {
                 let section = match s {
@@ -786,6 +794,21 @@ impl MainView {
             }
             _ => {}
         }
+    }
+
+    /// Scroll Appearance until "Studio theme" is at the section's top, or
+    /// as near as its end lets it come, as a user scrolls down to it.
+    fn site_show_studio_theme(&mut self, cx: &mut Context<Self>) {
+        let Some(s) = self.site.sheet.as_ref() else {
+            return;
+        };
+        if let Some(at) = s.studio_at.get() {
+            let shown = s.scroll.bounds();
+            let offset = s.scroll.offset();
+            s.scroll
+                .set_offset(point(offset.x, offset.y - (at.top() - shown.top())));
+        }
+        cx.notify();
     }
 
     /// The status bar's quiet notice while the blyg's studio has a newer

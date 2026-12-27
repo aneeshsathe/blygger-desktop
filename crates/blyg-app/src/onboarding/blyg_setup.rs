@@ -33,7 +33,6 @@
 
 use super::*;
 use crate::a11y::GrowHit as _;
-use crate::a11y::Scrolls as _;
 use blyg_core::Settings;
 use blyg_core::setup_walk::{self, Offer, Step, WhatsNew};
 use gpui_kit::base::input::{InputState, TextareaState};
@@ -434,6 +433,47 @@ impl MainView {
                     }
                 }
                 cx.notify();
+            });
+        })
+        .detach();
+    }
+
+    /// `BLYGGER_DEMO=blyg-setup-walk` (fake mode): Blyg › Set Up Your Blyg…
+    /// on a sample blyg never set up, the walk at its first step;
+    /// `blyg-whats-new-walk` (`whats_new`): on one set up as of studio
+    /// 0.75.0 whose studio has new settings since, the what's-new walk.
+    /// The sample blyg is told its state first; a real blyg is left alone.
+    pub(crate) fn blyg_setup_demo(
+        &mut self,
+        whats_new: bool,
+        n: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(fake) = self.fake.clone() else {
+            return;
+        };
+        if n != 0 {
+            return;
+        }
+        let (setup, seen) = match whats_new {
+            false => (blyg_core::SetupState::Pending, None),
+            true => (blyg_core::SetupState::Done, Some("0.75.0".to_string())),
+        };
+        // A write names only its keys (the blyg's `PATCH`): the rest stay.
+        let seed = Settings {
+            setup: Some(setup),
+            setup_seen_version: seen,
+            ..Settings::default()
+        };
+        let seeded =
+            cx.background_spawn(async move { blyg_core::Backend::save_settings(&*fake, &seed) });
+        cx.spawn_in(window, async move |this, cx| {
+            let seeded = seeded.await;
+            let _ = this.update_in(cx, |v, window, cx| match seeded {
+                // What the menu item sends (`SetUpBlyg`).
+                Ok(()) => v.open_blyg_setup(false, window, cx),
+                Err(e) => v.show_toast(format!("Couldn't set up the sample blyg: {e}"), None, cx),
             });
         })
         .detach();
@@ -1061,8 +1101,11 @@ impl MainView {
             let st = steps[step];
             let mut card = div()
                 .id("blyg-setup.fields")
-                .max_h(len(380.))
-                .scrolls_y()
+                .debug_selector(|| "blyg-setup-fields".into())
+                // No fold of its own: the sheet scrolls as one when the
+                // step is taller than the window (0.39: a 380 pt box hid
+                // the You step's links field and what follows it under
+                // "Links about you", with nothing to say there was more).
                 .flex()
                 .flex_col()
                 .gap(px(6.))
@@ -1070,6 +1113,7 @@ impl MainView {
                 .child(muted(st.intro.into()));
             let caption = |key: &'static str| {
                 div()
+                    .debug_selector(move || format!("blyg-setup-label-{key}"))
                     .mt(px(6.))
                     .flex()
                     .gap(px(6.))
@@ -1089,6 +1133,7 @@ impl MainView {
                     was != setup_walk::shown(key, &typed)
                 };
                 let row = div()
+                    .debug_selector(move || format!("blyg-setup-meta-{key}"))
                     .flex()
                     .flex_wrap()
                     .gap(px(8.))
@@ -1158,7 +1203,9 @@ impl MainView {
                 }
                 let f = &s.fields;
                 let text_field = |e: &Entity<InputState>| {
-                    kit.input_box(crate::theme_ext::input(e, &p).into_any_element())
+                    div()
+                        .debug_selector(move || format!("blyg-setup-field-{key}"))
+                        .child(kit.input_box(crate::theme_ext::input(e, &p).into_any_element()))
                 };
                 card = match key {
                     "siteTitle" => card.child(caption(key)).child(text_field(&f.title)),
@@ -1166,9 +1213,11 @@ impl MainView {
                     "authorBio" => card
                         .child(caption(key))
                         .child(text_field(&f.bio))
+                        .child(meta(key))
                         .child(caption("authorLinks"))
                         .child(
                             crate::theme_ext::field_box(div(), kit.theme)
+                                .debug_selector(|| "blyg-setup-field-authorLinks".into())
                                 .h(len(84.))
                                 .px(px(10.))
                                 .py(px(7.))
@@ -1290,27 +1339,40 @@ impl MainView {
                                 )),
                         )
                     }
-                    "highlightGeneratedDefault" => card.child(check(
-                        key,
-                        draft.highlight_generated_default == Some(true),
-                        |d| {
-                            d.highlight_generated_default =
-                                d.highlight_generated_default.map(|b| !b)
-                        },
-                    )),
-                    "acceptMentions" => {
-                        card.child(check(key, draft.accept_mentions == Some(true), |d| {
+                    // Named over the box, as every row is, its hint under it
+                    // (0.39: the Others step showed a bare "☑ on").
+                    "highlightGeneratedDefault" => card
+                        .child(caption(key))
+                        .child(check(
+                            key,
+                            draft.highlight_generated_default == Some(true),
+                            |d| {
+                                d.highlight_generated_default =
+                                    d.highlight_generated_default.map(|b| !b)
+                            },
+                        ))
+                        .child(muted(check_hint(key).into())),
+                    "acceptMentions" => card
+                        .child(caption(key))
+                        .child(check(key, draft.accept_mentions == Some(true), |d| {
                             d.accept_mentions = d.accept_mentions.map(|b| !b)
                         }))
-                    }
-                    "showResponsesDefault" => card.child(check(
-                        key,
-                        draft.show_responses_default == Some(true),
-                        |d| d.show_responses_default = d.show_responses_default.map(|b| !b),
-                    )),
+                        .child(muted(check_hint(key).into())),
+                    "showResponsesDefault" => card
+                        .child(caption(key))
+                        .child(check(
+                            key,
+                            draft.show_responses_default == Some(true),
+                            |d| d.show_responses_default = d.show_responses_default.map(|b| !b),
+                        ))
+                        .child(muted(check_hint(key).into())),
                     _ => card,
                 };
-                card = card.child(meta(key));
+                // The bio's line is drawn under the bio, above the links
+                // that share its arm (0.39: it stood under the links).
+                if key != "authorBio" {
+                    card = card.child(meta(key));
+                }
             }
             if !elsewhere.is_empty() {
                 card = card.child(
@@ -1379,6 +1441,23 @@ impl MainView {
                 kit.key_hint("esc", "close"),
             ]));
         (560., body.into_any_element())
+    }
+}
+
+/// What a checkbox of the walk does, in the studio's words (`setup.tsx`,
+/// its `check(key, hint)` rows).
+fn check_hint(key: &str) -> &'static str {
+    match key {
+        "highlightGeneratedDefault" => {
+            "Text written by [TK] generation shows in a tinted box on your public pages. A post \
+             can override it."
+        }
+        "acceptMentions" => {
+            "When another blyg quotes, stubs or forks your post, it tells yours. Verified \
+             mentions show as responses."
+        }
+        "showResponsesDefault" => "Each post can override this in its editor.",
+        _ => "",
     }
 }
 

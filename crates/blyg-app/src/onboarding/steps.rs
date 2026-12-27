@@ -2340,9 +2340,9 @@ pub const STEPS: &[Step] = &[
         since: "0.38.0",
         title: ui_text("The studio's words"),
         caption: ui_text(
-            "Burrow now names things as Blygger Studio does: Blyg › Feeds › Resync All Feeds, \
-             Post › Discard Draft…, Post › Add to Hopper…, Blyg › Address Book… and Blyg › Log \
-             Out…. It has the studio's writing commands too, such as Post › Copy + Link, your \
+            "Burrow now names things as Blygger Studio does: Blyg › Log Out…, Blyg › Address \
+             Book…, Post › Discard Draft…, Post › Add to Hopper… and Blyg › Feeds › Resync All \
+             Feeds. It has the studio's writing commands too, such as Post › Copy + Link, your \
              post's text and then its link. ⌃⌘P opens the palette, which still finds each \
              command by its old name: try typing contacts.",
         ),

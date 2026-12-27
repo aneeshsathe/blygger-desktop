@@ -794,11 +794,12 @@ fn the_tours_rings_follow_the_bars_at_larger_text(cx: &mut TestAppContext) {
             ("opml", Region::ScreenHeader, "screen-header", true),
             ("browser", Region::BrowserChrome, "chrome-bar", false),
             // --- 0.37.0 --- the toolbar step rings the toolbar (it rang the
-            // editor), whatever region the step names.
+            // editor), whatever region the step names: --- 0.39 scenes ---
+            // its groups' grounds, all three.
             (
                 "toolbar-groups",
                 STEPS[steps::index("toolbar-groups").unwrap()].region,
-                "toolbar",
+                "tb-group-",
                 true,
             ),
         ] {
@@ -809,13 +810,65 @@ fn the_tours_rings_follow_the_bars_at_larger_text(cx: &mut TestAppContext) {
                 .update_in(e.cx, |v, window, _| v.tutorial_region(region, window));
             let (_, y, w, h) =
                 place.unwrap_or_else(|| panic!("{region:?} is nowhere at {percent}%"));
-            let b = e.cx.debug_bounds(bar).expect("the bar");
+            let b = match bar.strip_suffix('-') {
+                // The groups' grounds, together.
+                Some(_) => (0..crate::app::toolbar::GROUP_NAMES.len())
+                    .filter_map(|g| e.cx.debug_bounds(format!("{bar}{g}").leak()))
+                    .reduce(|a, b| a.union(&b)),
+                None => e.cx.debug_bounds(bar),
+            };
+            let b = b.expect("the bar");
             let near = |a: f32, b: Pixels| (a - f32::from(b)).abs() < 1.;
             assert!(
                 near(y, b.top()) && near(h, b.size.height) && (!whole || near(w, b.size.width)),
                 "{region:?} at {percent}%: ring {y} {w}×{h}, {bar} {b:?}"
             );
         }
+    }
+}
+
+/// --- 0.39 scenes --- The toolbar step's ring goes round the three groups'
+/// grounds (it stopped at Publish's right edge, the last group's ground
+/// about 10 pt past it), and it is the one ring: the button ring the
+/// step's `button` draws elsewhere would ring Publish inside it, and stood
+/// out past the short ring's edge.
+#[gpui_kit::test]
+fn the_toolbar_steps_one_ring_holds_every_group(cx: &mut TestAppContext) {
+    let mut e = setup_tour(cx, Samples::Without);
+    show_tutorial(&mut e, Samples::Without);
+    for (w, percent) in [(1100., 100.), (1400., 100.), (1600., 150.)] {
+        e.cx.simulate_resize(gpui_kit::size(gpui_kit::px(w), gpui_kit::px(800.)));
+        let scale = crate::type_scale::UiScale::from_percent(percent);
+        e.view
+            .update_in(e.cx, |v, window, cx| v.set_ui_scale(scale, window, cx));
+        enter(&mut e, "toolbar-groups");
+        settle(&mut e);
+        e.cx.update(|window, _| window.refresh());
+        e.cx.run_until_parked();
+        let (x, y, rw, rh) = ring_now(&mut e, Region::Toolbar)
+            .unwrap_or_else(|| panic!("no ring at {w} pt, {percent}%"));
+        let mut groups = 0;
+        for g in 0..crate::app::toolbar::GROUP_NAMES.len() {
+            let sel: &'static str = format!("tb-group-{g}").leak();
+            let Some(b) = e.cx.debug_bounds(sel) else {
+                continue;
+            };
+            groups += 1;
+            let inside = f32::from(b.left()) >= x - 0.5
+                && f32::from(b.right()) <= x + rw + 0.5
+                && f32::from(b.top()) >= y - 0.5
+                && f32::from(b.bottom()) <= y + rh + 0.5;
+            assert!(
+                inside,
+                "{w} pt, {percent}%: {sel} {b:?} is outside the ring ({x}, {y}) {rw}×{rh}"
+            );
+        }
+        assert!(groups >= 2, "{w} pt: the toolbar's groups are drawn");
+        assert!(
+            e.cx.debug_bounds("tutorial-toolbar").is_none(),
+            "{w} pt, {percent}%: a second ring, round Publish"
+        );
+        assert!(e.cx.debug_bounds("tutorial-ring").is_some(), "the ring");
     }
 }
 

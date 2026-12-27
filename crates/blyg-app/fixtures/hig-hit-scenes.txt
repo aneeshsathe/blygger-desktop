@@ -9,6 +9,8 @@ ai-fill | covered by about
 ai-shorten | covered by about
 ai-tk-read | waits for a model on a timer; the states walk draws its sheet ("pages read")
 ai-tk-read-preview | waits for a model on a timer; the states walk draws its list of pages ("pages read")
+blyg-setup-walk | a sheet the states walk draws ("blyg setup", its other steps after it)
+blyg-whats-new-walk | a sheet the states walk draws ("blyg setup new")
 br-block | covered by notes-menu, tut-tour-extensions
 br-full | covered by notes-menu, tut-tour-extensions
 br-macro | covered by about
@@ -16,6 +18,7 @@ br-macro-ext | covered by about
 br-reader | covered by tut-tour-extensions
 br-slide | covered by notes-menu, tut-tour-extensions
 br-teardown | covered by notes-menu, tut-tour-extensions
+clip-refused | covered by no-disclosure
 cm-link | covered by about
 cm-quote | covered by rd-quote
 cm-spell | covered by about
@@ -25,6 +28,7 @@ create | covered by about
 ct-subs | covered by rd-discover
 edit | covered by conflict
 empty | covered by about
+error-log | a sheet the states walk draws ("error log")
 ext-auto-crosspost | covered by aa-publish
 ext-auto-crosspost-palette | covered by conflict, ext-palette
 ext-consent | covered by about
@@ -133,6 +137,7 @@ settings-preview | covered by settings-full
 side-preview | covered by side-writing
 site-appearance | covered by site-custom
 site-notice | covered by about
+site-studio-theme | covered by site-custom
 skipped-setup | covered by about
 studio | covered by rd-stub-passage
 studio-edit | covered by rd-stub-passage
