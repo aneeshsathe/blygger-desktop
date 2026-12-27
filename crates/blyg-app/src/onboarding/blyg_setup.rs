@@ -33,7 +33,6 @@
 
 use super::*;
 use crate::a11y::GrowHit as _;
-use crate::a11y::Scrolls as _;
 use blyg_core::Settings;
 use blyg_core::setup_walk::{self, Offer, Step, WhatsNew};
 use gpui_kit::base::input::{InputState, TextareaState};
@@ -1103,8 +1102,10 @@ impl MainView {
             let mut card = div()
                 .id("blyg-setup.fields")
                 .debug_selector(|| "blyg-setup-fields".into())
-                .max_h(len(380.))
-                .scrolls_y()
+                // No fold of its own: the sheet scrolls as one when the
+                // step is taller than the window (0.39: a 380 pt box hid
+                // the You step's links field and what follows it under
+                // "Links about you", with nothing to say there was more).
                 .flex()
                 .flex_col()
                 .gap(px(6.))
@@ -1336,24 +1337,33 @@ impl MainView {
                                 )),
                         )
                     }
-                    "highlightGeneratedDefault" => card.child(check(
-                        key,
-                        draft.highlight_generated_default == Some(true),
-                        |d| {
-                            d.highlight_generated_default =
-                                d.highlight_generated_default.map(|b| !b)
-                        },
-                    )),
-                    "acceptMentions" => {
-                        card.child(check(key, draft.accept_mentions == Some(true), |d| {
+                    // Named over the box, as every row is, its hint under it
+                    // (0.39: the Others step showed a bare "☑ on").
+                    "highlightGeneratedDefault" => card
+                        .child(caption(key))
+                        .child(check(
+                            key,
+                            draft.highlight_generated_default == Some(true),
+                            |d| {
+                                d.highlight_generated_default =
+                                    d.highlight_generated_default.map(|b| !b)
+                            },
+                        ))
+                        .child(muted(check_hint(key).into())),
+                    "acceptMentions" => card
+                        .child(caption(key))
+                        .child(check(key, draft.accept_mentions == Some(true), |d| {
                             d.accept_mentions = d.accept_mentions.map(|b| !b)
                         }))
-                    }
-                    "showResponsesDefault" => card.child(check(
-                        key,
-                        draft.show_responses_default == Some(true),
-                        |d| d.show_responses_default = d.show_responses_default.map(|b| !b),
-                    )),
+                        .child(muted(check_hint(key).into())),
+                    "showResponsesDefault" => card
+                        .child(caption(key))
+                        .child(check(
+                            key,
+                            draft.show_responses_default == Some(true),
+                            |d| d.show_responses_default = d.show_responses_default.map(|b| !b),
+                        ))
+                        .child(muted(check_hint(key).into())),
                     _ => card,
                 };
                 card = card.child(meta(key));
@@ -1425,6 +1435,23 @@ impl MainView {
                 kit.key_hint("esc", "close"),
             ]));
         (560., body.into_any_element())
+    }
+}
+
+/// What a checkbox of the walk does, in the studio's words (`setup.tsx`,
+/// its `check(key, hint)` rows).
+fn check_hint(key: &str) -> &'static str {
+    match key {
+        "highlightGeneratedDefault" => {
+            "Text written by [TK] generation shows in a tinted box on your public pages. A post \
+             can override it."
+        }
+        "acceptMentions" => {
+            "When another blyg quotes, stubs or forks your post, it tells yours. Verified \
+             mentions show as responses."
+        }
+        "showResponsesDefault" => "Each post can override this in its editor.",
+        _ => "",
     }
 }
 
