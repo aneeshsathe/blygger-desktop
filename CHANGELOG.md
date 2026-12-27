@@ -22,6 +22,16 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.39.1] - 2026-12-27
+
+### Fixed
+- **Web app: it loads again.** 0.39.0's web app stopped at "Loading
+  Burrow…" in every browser: `web-reading.js` declared `bgBusy` twice,
+  so the browser refused the whole module graph. The Background judging
+  switches' busy set is now `judgeBusy`. A new oracle,
+  `modules-parse.oracle.mjs`, parses every module in `www/` as the
+  browser does, so a module that can't load fails the checks.
+
 ## [0.39.0] - 2026-12-25
 
 Studio parity, finished: the last of Blygger Studio 0.83's features that
