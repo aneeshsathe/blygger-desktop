@@ -2975,15 +2975,24 @@ fn many_rss(title: &str, link: &str, n: usize, fresh: usize) -> String {
 }
 
 /// The whole imported reading list as served now: walked again from the
-/// first page while it changes under the walk.
+/// first page while it changes under the walk. A feed's import goes on
+/// after its subscribe answers, and every write it makes moves the list
+/// (409 `cursor-expired`, even to a first page that reads it twice across a
+/// write), so the walk is retried for as long as an import may take, not a
+/// fixed number of times: under load studio 0.86 took longer than twenty
+/// walks over a 2,150-row import.
 fn served_reading(api: &Api) -> Vec<(SubId, RemoteId)> {
-    'walk: for _ in 0..20 {
+    let give_up = Instant::now() + Duration::from_secs(120);
+    'walk: while Instant::now() < give_up {
         let mut out = Vec::new();
         let mut cursor: Option<String> = None;
         loop {
             let page = match api.reading(100, cursor.as_deref()) {
                 Ok(p) => p.expect("the server has /api/reading/imported"),
-                Err(CoreError::CursorExpired) => continue 'walk,
+                Err(CoreError::CursorExpired) => {
+                    wait::wall_clock(Duration::from_millis(200));
+                    continue 'walk;
+                }
                 Err(e) => panic!("GET /api/reading/imported: {e}"),
             };
             out.extend(
