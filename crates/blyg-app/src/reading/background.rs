@@ -10,7 +10,7 @@
 //! (studio 0.64: parts published with a thread, posts with no words of
 //! their own, republished unchanged, your own minor changes; studio 0.68
 //! adds quotes refreshed, including rewritten quotes, small edits and
-//! followed within 15 minutes). "Including rewritten quotes" acts only
+//! followed within 3 minutes). "Including rewritten quotes" acts only
 //! while "Quotes refreshed" is on, and is greyed out without it. None of it
 //! marks anything read or changes anything published. An older studio gets
 //! none of it: its Background lens holds withdrawn posts, as before.
@@ -186,7 +186,7 @@ pub fn rule_toast(rule: &str, on: bool) -> String {
         blyg_core::background::QUOTES_REFRESHED => "Posts whose quotes were refreshed",
         blyg_core::background::QUOTES_MATERIAL => "Refreshes with rewritten quotes",
         "near-same" => "Small edits",
-        blyg_core::background::SUPERSEDED => "Posts followed within 15 minutes",
+        blyg_core::background::SUPERSEDED => "Posts followed within 3 minutes",
         _ => "Those posts",
     };
     if on {

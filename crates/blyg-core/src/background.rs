@@ -100,9 +100,9 @@ pub const QUOTES_MATERIAL: &str = "quotes-material";
 /// [`SUPERSEDED_WINDOW_MS`]; a later version of it brings it back.
 pub const SUPERSEDED: &str = "superseded";
 
-/// `superseded`'s window (studio `SUPERSEDED_WINDOW_MS`): reader-local, a
-/// constant for now.
-pub const SUPERSEDED_WINDOW_MS: i64 = 15 * 60 * 1000;
+/// `superseded`'s window (studio `SUPERSEDED_WINDOW_MS`, 3 minutes since
+/// studio#183; it was 15): reader-local, a constant for now.
+pub const SUPERSEDED_WINDOW_MS: i64 = 3 * 60 * 1000;
 
 /// Whether an item last active at `older_ms` is superseded by a newer item
 /// of its blyg first seen at `newer_ms` (studio `supersedes`).
@@ -190,7 +190,7 @@ impl EntryBackground {
             Some(QUOTES_REFRESHED) => Some("quotes refreshed".into()),
             Some(QUOTES_MATERIAL) => Some("quotes refreshed (rewritten)".into()),
             Some("near-same") => Some("small edit".into()),
-            Some(SUPERSEDED) => Some("followed within 15 min".into()),
+            Some(SUPERSEDED) => Some("followed within 3 min".into()),
             Some("minor") => Some(
                 match self
                     .detail
@@ -614,8 +614,8 @@ pub fn rule_label(rule: &str) -> (&'static str, &'static str) {
             "A version of yours the change classifier calls a typo, minor or refresh.",
         ),
         SUPERSEDED => (
-            "Followed within 15 minutes",
-            "An item its blyg followed with a newer item within 15 minutes; a later \
+            "Followed within 3 minutes",
+            "An item its blyg followed with a newer item within 3 minutes; a later \
              version of it comes back. Your own items too.",
         ),
         _ => ("", ""),
