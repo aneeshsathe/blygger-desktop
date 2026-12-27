@@ -152,3 +152,86 @@ fn error_log_holds_a_sync_error_and_a_refusal(cx: &mut TestAppContext) {
         "the refused clips: {entries:?}"
     );
 }
+
+/// The walk's settings Burrow draws a text field for.
+const TEXT_FIELDS: &[&str] = &[
+    "siteTitle",
+    "authorName",
+    "authorBio",
+    "siteUrl",
+    "timezone",
+];
+
+/// --- 0.39 scenes, on screen --- Every row of every step of both walks
+/// has its setting's name over it (the Others step's checkboxes were a bare
+/// "☑ on"), and every text field a step names is drawn, not hidden past
+/// the end of a box that scrolls on its own ("Links about you" stood over
+/// nothing in a 720 pt window: its field and the rest of the You step
+/// were below a 380 pt box's fold).
+#[gpui_kit::test]
+fn every_row_of_the_walks_has_its_name_and_its_fields_show(cx: &mut TestAppContext) {
+    for scene in ["blyg-setup-walk", "blyg-whats-new-walk"] {
+        let (view, cx) = play_at(scene, Some((1100., 720.)), cx);
+        let (steps, initial) = view.read_with(cx, |v, _| {
+            let s = v.sheet.get::<BlygSetupSheet>().expect("the walk");
+            (s.steps(), s.initial.clone().expect("read"))
+        });
+        let mut faults = Vec::new();
+        for (i, step) in steps.iter().enumerate() {
+            view.update(cx, |v, cx| v.blyg_setup_go(i, cx));
+            settle_drawn(cx);
+            let card = cx.debug_bounds("blyg-setup-fields").expect("the step");
+            let shown: Vec<&str> = step
+                .keys
+                .iter()
+                .copied()
+                .filter(|k| blyg_core::setup_walk::settable(k, &initial))
+                .chain(step.keys.contains(&"authorBio").then_some("authorLinks"))
+                .collect();
+            for key in shown {
+                let at = |cx: &mut VisualTestContext, what: &str| {
+                    cx.debug_bounds(format!("blyg-setup-{what}-{key}").leak())
+                };
+                if at(cx, "label").is_none() {
+                    faults.push(format!("{scene} {}: {key} has no name", step.title));
+                }
+                if !TEXT_FIELDS.contains(&key) && key != "authorLinks" {
+                    continue;
+                }
+                match at(cx, "field") {
+                    Some(b) if b.size.height > gpui_kit::px(10.) => {
+                        if b.top() < card.top() || b.bottom() > card.bottom() {
+                            faults.push(format!(
+                                "{scene} {}: {key}'s field {b:?} is outside its step {card:?}",
+                                step.title
+                            ));
+                        }
+                    }
+                    b => faults.push(format!("{scene} {}: {key}'s field is {b:?}", step.title)),
+                }
+            }
+        }
+        assert!(faults.is_empty(), "{faults:#?}");
+    }
+}
+
+/// --- 0.39 scenes, on screen --- A swatch's name is never cut: "Same as
+/// public" read "Same as pu…". It goes onto a second line instead (at
+/// larger text, where it can't fit on one).
+#[gpui_kit::test]
+fn a_studio_theme_swatchs_name_is_never_cut(cx: &mut TestAppContext) {
+    let (view, cx) = play_at("site-studio-theme", Some((1100., 720.)), cx);
+    let scale = crate::type_scale::UiScale::from_percent(150.);
+    view.update_in(cx, |v, window, cx| v.set_ui_scale(scale, window, cx));
+    settle_drawn(cx);
+    let label = |cx: &mut VisualTestContext, id: &'static str| {
+        cx.debug_bounds(id)
+            .unwrap_or_else(|| panic!("{id} isn't drawn"))
+    };
+    let one = label(cx, "site.studio-theme-auto-label");
+    let same = label(cx, "site.studio-theme-same-label");
+    assert!(
+        same.size.height > one.size.height * 1.5,
+        "\"Same as public\" is on one line, cut: {same:?} (\"Auto\": {one:?})"
+    );
+}
