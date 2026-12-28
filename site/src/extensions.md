@@ -35,7 +35,8 @@ no blyg connected, and it never links notes to posts.
   forgets a folder (its notes stay where they are).
 - **Copy into post** puts the selection, or the whole note, into your draft at
   the cursor, as a quote or as it is (you pick).
-- **Save selection to notes**, in the Extensions palette (⌃⌘P), makes a new
+- **Save selection to notes**, in the Extensions palette (Post ›
+  Extensions…) or the command palette (⌃⌘P), makes a new
   note from the text you've selected.
 
 It never adds frontmatter to a note (any frontmatter it finds is left as it
@@ -83,8 +84,9 @@ hand.
 
 This is the whole path on Windows, from nothing to a first cross-post. The
 sections after it explain each part in more detail, with the Mac keys. On
-Windows every ⌘ is **Ctrl**, and the menus are under the **Menu** button at
-the top left of the window.
+Windows most ⌘ keys are **Ctrl** (the command palette, ⌃⌘P on the Mac, is
+**Ctrl+Shift+P**), and the menus are under the **Menu** button at the top
+left of the window.
 
 1. **Turn cross-post on.** Open **Menu › Post › Extensions…**, then choose
    **Manage extensions…** at the bottom of the list. Find **cross-post** and

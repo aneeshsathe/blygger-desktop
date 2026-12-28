@@ -56,8 +56,10 @@ If you're an AI agent doing this for the blyg's owner:
 - A blyg on the reference Worker ([blygger-studio](https://github.com/blygger/blygger-studio)),
   deployed by the owner with `wrangler` from their own copy of that repo.
   Check that `GET https://<host>/api/capabilities` answers with JSON, or with
-  a 401 when signed out. Contract 6 (Studio 0.69) is what the app is
-  tested against; contract 5 (Studio 0.56 or later) still works.
+  a 401 when signed out. The app speaks API contracts 5 to 7, the same as
+  the desktop app: blygger-studio 0.49.12 or later (the desktop's
+  `MIN_STUDIO`), and it's built against Studio 0.86 (contract 7.10). On an
+  older studio, features its contract lacks are hidden or say why.
 - `/burrow` free on that host. Nothing else may serve it, and the blyg's
   posts page must not be called `burrow`.
 - `curl`, `unzip`, `shasum` (or `sha256sum`) and OpenSSL 3 (for checking
@@ -248,7 +250,10 @@ not have is hidden, or says why, until the studio offers it.
   [Stale Refs in the web app](writing.md#stale-refs-in-the-web-app). Needs a
   studio with `listStaleThreads`.
 - **Client access** (⚙ Blyg › Client access) lists the tools that can act
-  as you on your blyg, creates a manual token for a tool that can't sign in
+  as you on your blyg, with when each ends in your studio's words: a
+  manual token's **expires** date, and, from studio 0.84, a sign-in's
+  **last renewed** and **ends if unused** dates (a sign-in that keeps being
+  used doesn't end). It also creates a manual token for a tool that can't sign in
   with OAuth (shown once: copy it into the tool's credential store), and
   revokes one or all, each after asking. Revoking doesn't sign the web app
   out: it uses your Studio session, not a token.
@@ -268,9 +273,18 @@ not have is hidden, or says why, until the studio offers it.
   (responses, Webmentions, collection feeds) and **Extensions** (the
   studio's own, on or off). A card shows only where your blyg reports its
   settings; Save sends only what changed. The dictionary saves as you
-  change it, and removing an installed set asks first. The changelog,
-  reader order and Background are in ⚙ Reading. Not here: the studio's own
-  palette and AI provider keys (they're secrets on the Worker).
+  change it, and removing an installed set asks first. A custom palette
+  your blyg holds is shown only once it passes the studio's own check. The
+  changelog, reader order and Background are in ⚙ Reading. Not here: the
+  studio's own palette (the desktop's Blyg › Site… › Appearance sets it)
+  and AI provider keys (they're secrets on the Worker).
+- **Attach an image or video**: **🖼 Attach** in the action row (on a
+  phone, ⋯ Post › Attach image or video… or the editor bar's 🖼), or paste
+  or drop a file. MP4 and WebM clips go up as the studio's do, with a
+  poster the browser picks from inside the clip; an iPhone's `.mov` goes up
+  as MP4 when it's H.264, and HEVC is refused with how to record one that
+  works. A clip is checked against your blyg's clip settings before
+  anything is sent, and refused in the studio's words when it doesn't fit.
 - **Setup and what's new** (blygger-studio 0.72 or later): a new blyg, or
   one that published before the studio had a setup walk, gets a banner at
   the top of ⚙ Blyg; so does a blyg whose studio has settings newer than
@@ -337,11 +351,10 @@ not have is hidden, or says why, until the studio offers it.
   to do, and never publishes publicly instead. See
   [Notebook mode](writing.md#notebook-mode-private-posts) and
   [Private](reading.md#private).
-- **The shelf syncs** with your blyg, the studio and the desktop app, and
-  holds others' posts too: **+ Add to shelf** under an open post, and the
-  **Shelf** lens in Sources. See [The shelf](writing.md#the-shelf). Needs a
-  studio with `getShelf` and `putShelf` (0.61); otherwise the shelf stays in
-  this browser.
+- **Saved syncs** with your blyg, the studio and the desktop app, and
+  holds others' posts too: **📚 Save** under an open post, and **Saved** in
+  ⚙ Blyg. See [Saved](writing.md#the-shelf). Needs a studio with `getShelf`
+  and `putShelf` (0.61); otherwise Saved stays in this browser.
 - **Studio 0.78's additions** (blygger-studio 0.78 or later):
   - **Unsubscribing keeps the source for 30 days.** ⚙ Blyg › Subscriptions
     ends with **Trash · N** ("deleted after 30 days"): each source with
@@ -373,7 +386,7 @@ not have is hidden, or says why, until the studio offers it.
   - **The [[ picker** lists newest or oldest first (the chip at its top);
     the choice stays in this browser.
 
-### Known limits (0.29.0)
+### Known limits
 
 - **Reading is watched by its first page.** Once this browser holds your
   reading list, each minute it asks only for the list's first page. A

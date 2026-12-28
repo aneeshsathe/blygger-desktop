@@ -57,8 +57,15 @@ Only what a feature needs, when you use it:
 - the AI provider you switched on, only when you ask it to generate;
 - the filter lists for the browser pane's content blocking, about once a
   week (`content-blocking = false` stops it);
+- blygger.com's public directory, when you open **Discover Blygs…**;
+- Hugging Face, once, if you choose the on-device model for Nearby
+  thoughts (`nearby-embedder = local`), or the embeddings server you name
+  in `nearby-endpoint`;
 - the sites behind links you open, images in posts, and YouTube (through
   `youtube-nocookie.com`) when you click a video.
+
+Notifications, if you turn them on, are shown by your Mac; nothing about
+them leaves it.
 
 Burrow has no analytics or telemetry.
 
@@ -138,10 +145,23 @@ every permission. With an API token, make a new one that includes
 reading:state in **Blyg › Client Access…** (or the studio's **More › Client
 access**).
 
+### Do I have to sign in again every 30 days?
+
+Not with **Sign in with browser** on blygger-studio 0.84 or later. That
+sign-in lasts as long as Burrow uses it: each renewal moves its end to 90
+days later, so it ends only after 90 days in which Burrow hasn't used it,
+or when you revoke it. **Blyg › Client Access…** shows when each sign-in
+was **last renewed** and when it **ends if unused**. On an older studio a
+browser sign-in still ends 30 days after you signed in to your studio.
+
+A **manual token** (an API token you made and pasted) still expires 30 days
+after it was made, whatever the studio. Its row in Client Access says when.
+
 ### Why did Burrow open the sign-in sheet by itself?
 
-Your blyg refused Burrow's sign-in: an API token expired (they last 30 days)
-or was revoked, a browser sign-in ended, or the server changed (a blyg that
+Your blyg refused Burrow's sign-in: a manual token expired (they last 30
+days) or was revoked, a browser sign-in ended (90 days unused, or revoked),
+or the server changed (a blyg that
 moved from the old patched Worker to a stock studio no longer takes the
 old owner token). Burrow stops syncing rather than retrying, keeps every
 change on your Mac, and says why. Sign in with your browser, or paste a new
@@ -205,14 +225,16 @@ browser download, see
 status and what your server supports (no paths, no token). Paste it into a
 [GitHub issue](https://github.com/aneeshsathe/blygger-desktop/issues).
 
+**Help › Report an Issue…** opens a new issue on GitHub.
+
 **Help › Error Log…** lists the errors Burrow showed lately: what
 the sync met (a failing blyg, a refused sign-in) and every message that said
 something couldn't be done, newest first, the same one again within a minute
 counted once, the latest 100 kept, with your config file's problems under
 them. It stays on your computer, in Burrow's data folder (`error-log.json`),
 so it's still there after a relaunch, and **Clear error log** empties it
-there too; **Copy diagnostics** copies it, with
-Burrow's version and your system, to paste into the issue; each error says
+there too; **Export Error Log…** saves it to a file; **Copy diagnostics**
+copies it, with Burrow's version and your system, to paste into the issue; each error says
 which version of Burrow met it. It carries none of your text, no token or
 password (nor one in a web address), and no home folder in a path; a file it
 couldn't attach or read is named, without its folder. A run on the sample data
