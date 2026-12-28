@@ -113,13 +113,17 @@ pub fn csp(nonce: &str) -> String {
     )
 }
 
-/// The Reading screen's policy: like [`csp`], but images only over https
-/// (or inline `data:`), and styles and fonts only from the page itself.
+/// The Reading screen's policy: like [`csp`], but images and clips only
+/// over https (images also inline `data:`), and styles and fonts only from
+/// the page itself. A clip loads only its metadata until it's played (the
+/// sanitizer forces `preload="metadata"` and drops `autoplay`), from the
+/// hosts the page's images already load from, so letting it load tells a
+/// blyg nothing an image doesn't.
 pub fn reader_csp(nonce: &str) -> String {
     format!(
         "default-src 'none'; img-src https: data:; style-src 'unsafe-inline'; font-src data:; \
          frame-src https://www.youtube-nocookie.com https://youtube-nocookie.com; \
-         script-src 'nonce-{nonce}'; connect-src 'none'; media-src 'none'; object-src 'none'; \
+         script-src 'nonce-{nonce}'; connect-src 'none'; media-src https:; object-src 'none'; \
          base-uri 'none'; form-action 'none'"
     )
 }
@@ -348,7 +352,8 @@ mod tests {
         assert_eq!(page.matches("</style>").count(), 2);
         assert_eq!(page.matches("<script nonce=").count(), 1);
         assert!(!page.contains("<meta name=\"referrer\""));
-        // A clip in the author's own preview plays; the reader keeps none.
+        // A clip plays in the author's own preview, and in the reader over
+        // https only (`reader_media_tests`).
         assert!(page.contains("media-src *;"));
         let reader = page_shell_with(
             "",

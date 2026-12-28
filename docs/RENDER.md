@@ -649,7 +649,16 @@ part in `sanitize.rs`):
 - **The sanitizer** (thread previews) redraws every `video`: see
   "Sanitizing".
 - **The preview's CSP** gains `media-src *`, so a clip in the author's own
-  preview plays; the Reading screen's policy keeps `media-src 'none'`.
+  preview plays. The Reading screen's policy has `media-src https:` (it had
+  `media-src 'none'` until the desktop played clips), matching its
+  `img-src https:`: a player loads only its metadata until it's played,
+  from the hosts the post's images already load from, with no `Referer`,
+  so letting it load tells a blyg nothing an image doesn't. The reader's
+  sanitizer (`crates/blyg-app/src/studio/sanitize.rs`, also the web app's)
+  keeps the player as the studio's does: an https or relative `src` and
+  `poster`, `controls preload="metadata" playsinline` forced, no
+  `autoplay`, `loop`, `muted`, `source` or `track`, and a clip with no
+  https source unwrapped to its fallback.
 
 **Studio 0.80.0** (tag `v0.80.0`, unpatched),
 re-generated 2026-12-12 from 0.78.2. The studio moved to markdown-it
