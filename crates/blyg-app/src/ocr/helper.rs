@@ -58,7 +58,11 @@ impl Reader for Helper {
 /// Run `helper` on `image`, and stop it if it hasn't answered within
 /// `limit`: [`Refusal::TimedOut`], once that child (and only it) has been
 /// killed and reaped.
-pub(crate) fn read_with(helper: &Path, image: &Path, limit: Duration) -> Result<Vec<Line>, Refusal> {
+pub(crate) fn read_with(
+    helper: &Path,
+    image: &Path,
+    limit: Duration,
+) -> Result<Vec<Line>, Refusal> {
     // A path starting with "-" would read as an option.
     let arg = if image.to_string_lossy().starts_with('-') {
         Path::new(".").join(image)

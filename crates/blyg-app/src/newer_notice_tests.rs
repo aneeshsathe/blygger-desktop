@@ -55,7 +55,9 @@ fn the_no_disclosure_notice_says_what_is_lost_and_what_to_do_instead() {
         NO_DISCLOSURE_TOAST_SUB
             .starts_with("Text generated here from other posts or pages will publish with")
     );
-    assert!(NO_DISCLOSURE_TOAST_SUB.contains("from its instruction alone is disclosed with its model"));
+    assert!(
+        NO_DISCLOSURE_TOAST_SUB.contains("from its instruction alone is disclosed with its model")
+    );
     // What is lost: the model and the sources, so the blygs the text drew on
     // get no credit in the post and no mention (spec §16.3's `source`
     // mention can't be sent without them).

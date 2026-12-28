@@ -63,7 +63,7 @@ pub(crate) const LIMIT: Duration = Duration::from_secs(120);
 /// [`LIMIT`] in words ("2 minutes"), for the notice.
 fn limit_in_words() -> String {
     let s = LIMIT.as_secs();
-    if s % 60 == 0 {
+    if s.is_multiple_of(60) {
         let m = s / 60;
         format!("{m} minute{}", if m == 1 { "" } else { "s" })
     } else {

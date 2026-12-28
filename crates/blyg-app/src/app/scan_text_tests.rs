@@ -239,7 +239,12 @@ fn the_text_is_a_paragraph_of_its_own(cx: &mut TestAppContext) {
     use_reader(Ok(vec![line(READ, 0.1)]), cx);
     let point = "Tides are slow, and that is the point.";
     let cases: [(&str, &str, usize, String); 7] = [
-        ("after the last sentence", point, point.len(), format!("{point}\n\n{READ}")),
+        (
+            "after the last sentence",
+            point,
+            point.len(),
+            format!("{point}\n\n{READ}"),
+        ),
         (
             "in the middle of a line",
             "Before after",
@@ -343,8 +348,7 @@ fn a_second_scan_waits_for_the_first(cx: &mut TestAppContext) {
     write(&view, cx, "", 0);
     let under_way = (
         "A scan is under way".to_string(),
-        "Burrow is still reading the text in Harbour notice.png: one image at a time."
-            .to_string(),
+        "Burrow is still reading the text in Harbour notice.png: one image at a time.".to_string(),
     );
     // In one turn of the UI, so the first read can't have finished: the
     // second image, then Post › Scan Text…, which says so before it asks

@@ -101,4 +101,3 @@ fn cm_quote_shows_the_quote_picker(cx: &mut TestAppContext) {
     let open = view.read_with(cx, |v, cx| v.assist.read(cx).picker_open());
     assert!(open, "the ![[ picker is open");
 }
-

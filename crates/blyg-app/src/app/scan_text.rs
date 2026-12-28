@@ -121,7 +121,11 @@ fn as_paragraph(
         let next_line = &next[..next.find('\n').unwrap_or(next.len())];
         (end, if blank(next_line) { "" } else { "\n" })
     };
-    (from..to, format!("{lead}{text}{trail}"), lead.len() + text.len())
+    (
+        from..to,
+        format!("{lead}{text}{trail}"),
+        lead.len() + text.len(),
+    )
 }
 
 impl MainView {
@@ -255,7 +259,9 @@ impl MainView {
     fn say_scan_under_way(&mut self, image: &str, cx: &mut Context<Self>) {
         self.show_toast(
             "A scan is under way",
-            Some(format!("Burrow is still reading the text in {image}: one image at a time.").into()),
+            Some(
+                format!("Burrow is still reading the text in {image}: one image at a time.").into(),
+            ),
             cx,
         );
     }
