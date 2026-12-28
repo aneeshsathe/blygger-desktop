@@ -62,6 +62,8 @@ export MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN"
 # One build time for every slice of a universal binary (the About window
 # shows it; crates/blyg-app/build.rs reads SOURCE_DATE_EPOCH when set).
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
+# Where cargo builds: CARGO_TARGET_DIR when set (an agent's own), else target/.
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 BINS=()
 for t in "${TARGETS[@]}"; do
   echo "==> cargo build --release --target $t"
@@ -69,7 +71,7 @@ for t in "${TARGETS[@]}"; do
   # (and so their username) out of the shipped binary.
   RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~" \
   cargo build --release --locked -p "$CARGO_PACKAGE" --bin "$BINARY_NAME" --target "$t"
-  BINS+=("target/$t/release/$BINARY_NAME")
+  BINS+=("$TARGET_DIR/$t/release/$BINARY_NAME")
 done
 
 DIST="$ROOT/dist"
@@ -89,7 +91,7 @@ lipo -info "$APP/Contents/MacOS/$BINARY_NAME"
 mkdir -p "$APP/Contents/Helpers"
 HELPERS=()
 for t in "${TARGETS[@]}"; do
-  h="target/$t/release/burrow-ocr"
+  h="$TARGET_DIR/$t/release/burrow-ocr"
   [ -x "$h" ] || { echo "no $h: build.rs compiles it on macOS (needs swiftc)" >&2; exit 1; }
   HELPERS+=("$h")
 done
