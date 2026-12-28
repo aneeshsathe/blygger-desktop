@@ -368,10 +368,7 @@ impl Burrow {
         };
         // Someone else's words as HTML: rendered here, then cleaned.
         let excerpt_html = a.excerpt_md.as_ref().zip(held_row).map(|(md, h)| {
-            crate::studio::sanitize::sanitize_at_playing(
-                &blyg_render::render_markdown(md),
-                &h.origin,
-            )
+            crate::studio::sanitize::sanitize_at(&blyg_render::render_markdown(md), &h.origin)
         });
         let peek = match (&a.origin, &a.id, held_row) {
             (Some(o), Some(id), None) => Some(serde_json::json!({ "origin": o, "id": id })),
@@ -750,10 +747,10 @@ impl Burrow {
         if self.cr_opening_counts() {
             self.set_read_state(key, Some(r.version));
         }
-        // Someone else's words become `innerHTML`: through `sanitize_at_playing`
+        // Someone else's words become `innerHTML`: through `sanitize_at`
         // either way, the Markdown rendered here as much as the HTML they
         // sent (a relative link would otherwise point at this origin).
-        let html = crate::studio::sanitize::sanitize_at_playing(
+        let html = crate::studio::sanitize::sanitize_at(
             &if r.content_html.trim().is_empty() {
                 blyg_render::render_markdown(&r.content_md)
             } else {
@@ -1299,7 +1296,5 @@ fn title_html(r: &ReadingItem, title: &str) -> Option<String> {
     if inner.contains("<p>") {
         return None;
     }
-    Some(crate::studio::sanitize::sanitize_at_playing(
-        inner, &r.origin,
-    ))
+    Some(crate::studio::sanitize::sanitize_at(inner, &r.origin))
 }

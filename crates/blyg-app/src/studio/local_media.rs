@@ -64,25 +64,38 @@ pub fn inline_images(html: &str, find: impl Fn(&str) -> Option<PathBuf>) -> Stri
     out
 }
 
-/// Swap every `src="<url>"` for which `find` has a file for that file's
-/// bytes (the blyg's private draft media, see `images::own_media`).
+/// Swap every image's `src="<url>"`, and a clip's `poster="<url>"`, for
+/// which `find` has a file for that file's bytes (the blyg's private draft
+/// media, see `images::own_media`). A clip's own `src` is never asked
+/// about: `find` checks a URL by reading it, and a clip is megabytes.
 pub fn inline_srcs(html: &str, find: impl Fn(&str) -> Option<PathBuf>) -> String {
-    const NEEDLE: &str = "src=\"";
+    const NEEDLES: [&str; 2] = ["src=\"", "poster=\""];
     let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(i) = rest.find(NEEDLE) {
-        let start = i + NEEDLE.len();
-        out.push_str(&rest[..start]);
-        let tail = &rest[start..];
-        let end = tail.find('"').unwrap_or(tail.len());
-        let url = &tail[..end];
-        match find(&url.replace("&amp;", "&")).and_then(|p| data_uri(&p)) {
+    let mut at = 0;
+    while let Some((i, needle)) = NEEDLES
+        .iter()
+        .filter_map(|n| html[at..].find(n).map(|i| (at + i, *n)))
+        .min_by_key(|(i, _)| *i)
+    {
+        let start = i + needle.len();
+        out.push_str(&html[at..start]);
+        let end = html[start..].find('"').map_or(html.len(), |e| start + e);
+        let url = &html[start..end];
+        let in_clip = html[..i]
+            .rfind('<')
+            .is_some_and(|lt| html[lt..].starts_with("<video"));
+        let inlined = if needle == "src=\"" && in_clip {
+            None
+        } else {
+            find(&url.replace("&amp;", "&")).and_then(|p| data_uri(&p))
+        };
+        match inlined {
             Some(uri) => out.push_str(&uri),
             None => out.push_str(url),
         }
-        rest = &tail[end..];
+        at = end;
     }
-    out.push_str(rest);
+    out.push_str(&html[at..]);
     out
 }
 

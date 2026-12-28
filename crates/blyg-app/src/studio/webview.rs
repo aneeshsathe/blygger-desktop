@@ -508,7 +508,8 @@ pub const HOST_SCRIPT: &str = r#"
   document.addEventListener("click", function (e) {
     var t = e.target;
     if (!t || !t.closest || inPill(t)) return;
-    if (t.closest("a[href]") || t.closest(".blyg-yt")) return;
+    // A player's controls are its own (a clip in a quote box too).
+    if (t.closest("a[href]") || t.closest(".blyg-yt") || t.closest("video")) return;
     // A drag or a double-click that selected text isn't a click on what's
     // under it: hand the keyboard back (the selection is kept) and stop.
     if (selected() || e.detail > 1) { clearTimeout(pending); post("focus"); return; }

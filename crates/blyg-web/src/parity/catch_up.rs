@@ -126,7 +126,7 @@ impl Burrow {
                         let html = if md.trim().is_empty() {
                             String::new()
                         } else {
-                            crate::studio::sanitize::sanitize_at_playing(
+                            crate::studio::sanitize::sanitize_at(
                                 &blyg_render::render_markdown(md),
                                 &origin,
                             )

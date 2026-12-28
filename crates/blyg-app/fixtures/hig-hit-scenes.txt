@@ -68,6 +68,7 @@ rd-background-rule-off | covered by rd-browse-history
 rd-browse | covered by rd-browse-history
 rd-browse-peek | covered by rd-browse-history, rd-stream-fetch
 rd-changelog | covered by rd-browse-history
+rd-clip | covered by rd-in-response
 rd-compose-reader | covered by rd-browse-history
 rd-empty | covered by rd-browse-history
 rd-feed | covered by rd-browse-history

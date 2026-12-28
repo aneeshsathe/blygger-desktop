@@ -226,6 +226,15 @@ impl MainView {
             (Scene::RdGenRead, 2) => {
                 self.reader_eval("window.scrollTo(0, document.body.scrollHeight)");
             }
+            // --- video clips --- Rue's clip post in the Reader: a player
+            // (the clip isn't served, so its poster and first frame stay blank).
+            (Scene::RdClip, 0) => {
+                if let Some(f) = &self.fake {
+                    f.add_clip_post();
+                }
+                self.show_view(View::Reading, window, cx)
+            }
+            (Scene::RdClip, 1) => open(self, crate::fake::CLIP_POST, window, cx),
             // --- reader folders --- the three panes: a folder picked, a post open.
             (Scene::RdThreePane, 0) => self.show_view(View::Reading, window, cx),
             (Scene::RdThreePane, 1) => {

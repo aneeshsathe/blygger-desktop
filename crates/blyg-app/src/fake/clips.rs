@@ -73,3 +73,55 @@ impl FakeBackend {
         })
     }
 }
+
+/// --- video clips --- The remote id of [`FakeBackend::add_clip_post`]'s post.
+pub const CLIP_POST: &str = "01k2rue0c11p0000000000001";
+
+impl FakeBackend {
+    /// --- video clips --- The `rd-clip` scene and its tests: a fragment
+    /// from Rue with a clip and its poster, as Rue's blyg (studio 0.82)
+    /// publishes one, newest of all. The clip isn't served anywhere.
+    pub fn add_clip_post(&self) -> Option<RemoteId> {
+        let sink = {
+            let mut st = self.lock();
+            let mut r = st
+                .rd
+                .reading
+                .iter()
+                .find(|r| r.remote_id == super::reading_seed::RUE_TRUST)?
+                .clone();
+            let clip = format!(
+                "{}media/01k2rue0c11p0000000000001/{}.p",
+                r.origin,
+                "4f1c".repeat(16)
+            );
+            r.remote_id = RemoteId::from(CLIP_POST);
+            r.kind = Kind::Fragment;
+            r.version = 1;
+            r.read_version = None;
+            r.content_md = format!(
+                "The harbour at low tide, walked end to end.\n\n![the harbour]({clip}.mp4)\n"
+            );
+            r.content_html = format!(
+                "<p>The harbour at low tide, walked end to end.</p>\n\
+                 <p><video src=\"{clip}.mp4\" poster=\"{clip}.jpg\" controls=\"\" \
+                 preload=\"metadata\" playsinline=\"\"><a href=\"{clip}.mp4\">the harbour</a>\
+                 </video></p>\n"
+            );
+            r.page = Some(format!("f/{}", r.remote_id));
+            r.thumb = None;
+            r.transclusions = Vec::new();
+            r.stub_of = None;
+            r.forked_from = None;
+            let now = chrono::Utc::now().to_rfc3339();
+            r.created = Some(now.clone());
+            r.updated = Some(now.clone());
+            r.observed_at = now;
+            let id = r.remote_id.clone();
+            st.rd.reading.push(r);
+            (st.sink.clone(), id)
+        };
+        Self::emit(&sink.0, CoreEvent::ReadingChanged);
+        Some(sink.1)
+    }
+}
