@@ -587,8 +587,10 @@ makes:
   Mac's share sheet. Windows has no share sheet yet: use Copy URL. See
   [Links, sharing, printing and notifications](links-and-sharing.md).
 
-**Video clips** in a post show as the clip's poster, marked **Video**, in
-the reader and the preview; a click opens the clip.
+**Video clips** in a post play in place, in the reader, in quoted posts and
+in the preview: the clip's poster with the player's controls, and nothing
+loads beyond its first frame and length until you press play. A clip never
+starts, loops or mutes by itself, and only one served over https plays.
 
 ### Read it on the author's site
 

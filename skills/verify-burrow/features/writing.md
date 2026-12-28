@@ -65,7 +65,7 @@ suggests adding new ones after the generated ones.
 | `tut-format-row` | the tour's step for the Aa row |
 | `ai-checkpoint` | ⌘G on the (fake) blyg with a link it can't read: "1 of 2 links in this TK could not be read. Generate anyway?", Details open (d), ⏎ / esc |
 | `ai-checkpoint-details` | the same, Details open: each link and why |
-| `no-disclosure` | the toast a blyg that records AI disclosure itself raises while you write: generated text publishes with no model and no sources |
+| `no-disclosure` | the toast a blyg before studio 0.83 raises while you write, once a save shows it doesn't read the sources Burrow names: text generated from other posts or pages publishes with no model and no sources |
 | `ai-tk-read` | ⌘G on the blyg with a readable link, then ⌘⏎: the Publish sheet lists what the gap read |
 | `ai-tk-read-preview` | the same in split view: the list under the preview |
 | `long` | a fragment over the limit (the ⌃⌘T hint) |

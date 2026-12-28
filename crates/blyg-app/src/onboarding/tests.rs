@@ -963,6 +963,8 @@ fn do_step(e: &mut Env, id: &str) {
         "client-access" | "grants-renew" => {
             e.cx.dispatch_action(crate::app::access::ShowClientAccess)
         }
+        // --- 0.41.0 --- Post › Scan Text… (no key); its file panel waits.
+        "scan-text" => e.cx.dispatch_action(crate::app::edit::scan_text::ScanText),
         "interface-size" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-,")), // --- 0.35.0 ---
         // --- 0.36.0 --- the find bar, the moved keys, undo, the Settings window.
         "find-bar" => e.cx.simulate_keystrokes(&crate::keymap::keys("cmd-f")),
@@ -3291,8 +3293,56 @@ fn the_0_40_0_step_teaches_grants_that_last_while_used() {
         "{} isn't right after the Client Access step in the table",
         s.id
     );
+    let first = super::whats_new::RELEASES
+        .iter()
+        .find(|r| r.version == "0.40.0")
+        .expect("0.40.0's news");
+    assert_eq!(first.first_step, Some(s.id));
+}
+
+/// 0.41.0's step teaches Post › Scan Text…: an image's text read on this
+/// Mac by macOS's own text recognition, never uploaded, at the caret as one
+/// edit. It waits for Scan Text, is the Writing tour's last step, and
+/// what's new starts there. Windows has no reader, so its card says the
+/// command is the Mac's and names no menu item to look for.
+#[test]
+fn the_0_41_0_step_teaches_scan_text() {
+    use crate::platform_text::Platform;
+    let news: Vec<_> = STEPS.iter().filter(|s| s.since == "0.41.0").collect();
+    assert_eq!(news.len(), 1, "0.41.0's Scan Text");
+    let s = news[0];
+    assert_eq!(s.id, "scan-text");
+    assert!(s.keys.contains(&steps::Key::ScanText), "{}", s.id);
+    let mac = s.caption.on(Platform::Mac);
+    for want in [
+        "Post › Scan Text…",
+        "this Mac",
+        "isn't uploaded",
+        "caret",
+        "undo",
+    ] {
+        assert!(
+            mac.contains(want),
+            "the Mac's card doesn't say {want}: {mac}"
+        );
+    }
+    let win = s.caption.on(Platform::Windows);
+    assert!(win.contains("Mac"), "{win}");
+    assert!(
+        !win.contains("Post › "),
+        "no menu item Windows lacks: {win}"
+    );
+    let writing = steps::TOURS
+        .iter()
+        .find(|t| t.id == "writing")
+        .expect("the writing tour");
+    assert_eq!(
+        writing.steps.last(),
+        Some(&s.id),
+        "the Writing tour's last step"
+    );
     let first = super::whats_new::RELEASES[0];
-    assert_eq!(first.version, "0.40.0");
+    assert_eq!(first.version, "0.41.0");
     assert_eq!(first.first_step, Some(s.id));
 }
 

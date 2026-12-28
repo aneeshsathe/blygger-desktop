@@ -188,9 +188,12 @@ form can't be generated again: its instruction has made way for the names
 fixes are disclosed too, each one you keep written as generated text naming
 the model.
 
-On a studio from 0.73 to 0.82, which doesn't read the sources yet, publishing
-text that names them asks first ("This will publish without AI disclosure"),
-with Cancel the default.
+On a studio from 0.73 to 0.82, which doesn't read the sources yet, text
+generated from other posts or pages would publish with no model and no
+sources. When a save shows your blyg is one of those, Burrow tells you once,
+while you're still writing rather than at the publish sheet, and publishing
+text that names sources asks first ("This will publish without AI
+disclosure"), with Cancel the default.
 
 **Text from another AI tool** is yours to disclose: select it and choose
 **Post › Mark Selection as Generated** (see

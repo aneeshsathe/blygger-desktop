@@ -86,24 +86,29 @@ pub fn newer_toast_sub() -> &'static str {
     NEWER_TOAST_SUB.get()
 }
 
-/// --- private items --- The toast when the blyg won't record the AI
-/// disclosure of text generated here (`CoreEvent::ProvenanceUnavailable`;
-/// contract 7.0.0 dropped `provenance` from item create and edit, because
-/// the studio owns generation provenance now).
-pub const NO_DISCLOSURE_TOAST: &str = "This blyg records AI disclosure itself";
+/// --- private items --- The toast when the blyg leaves text generated here
+/// undisclosed (`CoreEvent::ProvenanceUnavailable`): it takes no provenance
+/// from a client (contract 7.0.0) and, as a save's answer showed, doesn't
+/// read the sources an `impyrt` scope names (a studio before 0.83). Not
+/// said for the refusal alone: every contract 7 blyg discloses the `impyrt`
+/// form Burrow writes, with its model, and from 0.83 with its sources.
+pub const NO_DISCLOSURE_TOAST: &str = "This blyg doesn't record the sources of generated text";
 
 /// [`NO_DISCLOSURE_TOAST`]'s line. Said while the author is still writing,
 /// not at publish time: a mark that only surfaces on publish lets someone
-/// write a whole post believing it is disclosed. It says what is lost (the
-/// model and the sources, so the post credits none of the blygs the text
-/// read and no `source` mention reaches them) and what to do instead
-/// (generate on the blyg, where the studio records it). No contract
-/// number: the author can't act on one. And no word from the TK grammar:
-/// it said "a blyg a scope drew on", which asked a writer mid-draft to
-/// know that a gap's instruction is called a scope (user testing, 0.29.2).
-pub const NO_DISCLOSURE_TOAST_SUB: &str = "Text generated here will publish with no model and no sources, so the blygs it read get \
-     no credit and no mention. Generate on the blyg instead, where its studio records the \
-     disclosure.";
+/// write a whole post believing it is disclosed. It says which text loses
+/// what (text drawn from other posts or pages loses its model and its
+/// sources, so the post credits none of the blygs the text read and no
+/// `source` mention reaches them; text from its instruction alone keeps
+/// its model) and what to do instead (generate on the blyg, where the
+/// studio records it, or update its studio). No contract number: the
+/// author can't act on one. And no word from the TK grammar: it said "a
+/// blyg a scope drew on", which asked a writer mid-draft to know that a
+/// gap's instruction is called a scope (user testing, 0.29.2).
+pub const NO_DISCLOSURE_TOAST_SUB: &str = "Text generated here from other posts or pages will publish with no model and \
+     no sources, so the blygs it read get no credit and no mention; text generated from its \
+     instruction alone is disclosed with its model. Generate on the blyg instead, where its \
+     studio records the disclosure, or update its studio.";
 
 /// --- private items --- The toast when this sign-in can't see the blyg's
 /// private posts (`CoreEvent::PrivateItemsHidden`; studio 0.73 moved them
@@ -138,11 +143,12 @@ impl MainView {
         self.show_toast_with(NEWER_TOAST, sub, true, crate::a11y::Priority::Polite, cx);
     }
 
-    /// --- private items --- The blyg refused Burrow's AI provenance as a
-    /// key its item bodies may not hold: it records generation provenance
-    /// itself. Said once per local database, and kept up until clicked —
-    /// publishing undisclosed generated text is a decision-#37 failure, so
-    /// it is not a notice to let scroll past.
+    /// --- private items --- The blyg takes no AI provenance from Burrow and
+    /// didn't read the sources a save named: generated text drawn from
+    /// other posts publishes undisclosed there. Said once per local
+    /// database, and kept up until clicked — publishing undisclosed
+    /// generated text is a decision-#37 failure, so it is not a notice to
+    /// let scroll past.
     pub(super) fn provenance_unavailable(&mut self, cx: &mut Context<Self>) {
         self.show_toast_with(
             NO_DISCLOSURE_TOAST,

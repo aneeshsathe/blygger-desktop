@@ -22,6 +22,81 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.41.0] - 2026-12-27
+
+Scan Text and clips that play. On a Mac, Post › Scan Text… reads the words
+in an image into your post with macOS's own text recognition (a Swift helper
+the build compiles into the app); the desktop's Reader, quoted posts and
+preview play video clips instead of linking to them; and the AI disclosure
+notice comes only on the blygs where it is true. Checked on screen on macOS
+for the new screens; see Not verified.
+
+### Added
+- **Writing: Post › Scan Text… reads the words in an image into your post,
+  on this Mac.** Pick a photo, a screenshot or a scanned page, and macOS's
+  own text recognition reads it (in your Mac's languages where it can);
+  the image is never uploaded and nothing is fetched. The text goes in at
+  the caret (or over a selection) as a paragraph of its own, with a blank
+  line between it and any text beside it, as one edit you can undo, tidied
+  as the web studio's scan tidies it: a word broken at a line's end is
+  joined, a paragraph's lines become one, and blank lines between
+  paragraphs stay. An image with no text, a file that isn't an image, or
+  one that can't be opened says so. One image is read at a time: Scan Text
+  while a scan is under way says so and starts no other. A reader that
+  gives no answer in 2 minutes is stopped and says so (the first scan,
+  while macOS loads its text recognition, has taken a minute and a half on
+  a busy Mac; later ones take under a second). Mac only: the reader is a
+  small Swift helper (`packaging/ocr/burrow-ocr.swift`) the build compiles
+  into `Burrow.app/Contents/Helpers/`. The tour's Writing tour shows it.
+
+### Changed
+- **Reading: video clips play.** A clip in a post (studio 0.81 and later)
+  is a player in the Reader, in a post quoted from another blyg, and in
+  your own preview, instead of a "▶ Video" link: it has its controls, loads
+  only its size and first frame until you press play, and never starts,
+  loops or mutes itself. The Reading page loads clips over https only, from
+  the hosts its images already come from; a clip with no https address
+  shows its fallback link instead of an empty box. The web app's reader
+  does the same. The demo scene `rd-clip` opens a post with one.
+
+### Fixed
+- **AI: the "no disclosure" notice appears only where it is true.** On a blyg
+  that records disclosure itself (studio 0.73 and later), Burrow said text
+  generated here would publish with no model and no sources. Since 0.36 that
+  text is written in the form those blygs read (`[TK]impyrt …[/TK]`), so it
+  is disclosed with its model, and from studio 0.83 with its sources too. The
+  notice now comes only on a blyg before 0.83, once a save shows it didn't
+  read the sources Burrow named, and says what is really lost there: text
+  generated from other posts or pages publishes with no model and no
+  sources, while text from its instruction alone keeps its model
+  (`crates/blyg-app/src/server_notice.rs`, `Engine::sources_unread` in
+  `crates/blyg-core/src/sync/mod.rs`).
+
+### Development
+- **Demo scenes: `cm-link` shows the link picker again.** The scene types
+  `See also [[gar`, but since 0.21.0 a typed `[[` opens the picker only with
+  `bracket-picker = on` (the default, `quotes`, leaves it as text, #53), so
+  it showed none. The scene now plays with that setting on, as the tour's
+  picker step says (`crates/blyg-app/src/composer/demo.rs`); the app was
+  right. `crates/blyg-app/src/scenes_041_tests.rs` checks `cm-link` and
+  `cm-quote` open their pickers.
+
+### Not verified
+- **On screen, macOS only.** The new screens were looked at through
+  `burrow-verify.sh`: `rd-clip` (a player with its controls in the Reader),
+  `scan-text` (the "Reading the text in …" notice), `scan-text-done` (the
+  text read, as a paragraph of its own) and `tut-scan-text`. No clip was
+  played on screen: the sample clip isn't served, so the player shows it
+  can't load. Nothing was looked at on Windows, where WebView2 draws the
+  player and Scan Text isn't offered.
+- **Scan Text's universal bundle and Developer ID signing.** The helper was
+  built, ad-hoc signed and run inside an arm64 `Burrow.app`; the release
+  workflow's universal lipo and its Developer ID signature of
+  `Contents/Helpers/burrow-ocr` run for the first time in this release.
+- **Vision in CI.** `ocr::tests::vision::` reads a drawn page with the real
+  helper. It passes here, but once failed under heavy load while Vision
+  loaded (`CRImageReaderError`), and has never run on a CI runner.
+
 ## [0.40.1] - 2026-12-27
 
 ### Fixed

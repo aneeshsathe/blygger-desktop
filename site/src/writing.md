@@ -536,6 +536,20 @@ the panel with a passage too, through a `blygger://capture` link; see
   so is an iPhone's HDR (Dolby Vision) or ProRes video, with the Camera
   settings that record one Burrow can send (Formats › Most Compatible, HDR
   Video off, ProRes off).
+- **Scan Text** (Mac only). **Post › Scan Text…** (or the command palette,
+  ⌃⌘P) asks for an image, a photo of a page, a screenshot, a sign, and
+  reads the words in it with macOS's own text recognition, in the languages
+  you've set for your Mac where it can read them. It all happens on your
+  Mac: the image isn't uploaded and nothing is fetched. A notice says it's
+  reading; then the text goes in at the caret (over the selection, if
+  there is one) as one edit, which Undo takes back. It's tidied as the web
+  studio's scan tidies it: a word broken with a hyphen at a line's end is
+  joined, the lines of a paragraph become one line, and a blank line between
+  paragraphs stays. An image with no text, a file that isn't an image (PNG,
+  JPEG, HEIC, TIFF, GIF and WebP are), or one that can't be opened, says so
+  and changes nothing. If you open another post while it reads, that post
+  is left alone and the text goes on the clipboard instead. Windows has no
+  such reader in Burrow yet, so the command isn't there.
 - **Spellcheck** with the macOS spell checker, your languages and learned
   words: a red wavy underline, and right-click for suggestions, Learn Spelling
   and Ignore. Code, links, quotes and TK markers are skipped, and checking

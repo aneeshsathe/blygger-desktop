@@ -33,16 +33,30 @@ fn on_windows_it_names_this_pc_and_where_new_builds_are() {
     assert!(!win.contains("Check for Updates"), "{win}");
 }
 
-/// --- private items --- The notice for a blyg that records AI disclosure
-/// itself (`CoreEvent::ProvenanceUnavailable`). It is shown while the
-/// author is still writing, because the publish-time warning alone lets
-/// someone write a whole post believing it is disclosed.
+/// --- private items --- The notice for a blyg that takes no disclosure
+/// from Burrow and doesn't read the sources its text names, a studio
+/// before 0.83 (`CoreEvent::ProvenanceUnavailable`, sent only once a save
+/// shows it). It is shown while the author is still writing, because the
+/// publish-time warning alone lets someone write a whole post believing it
+/// is disclosed. It says only what is true there: text generated from
+/// other posts or pages loses its model and its sources, while text from
+/// its instruction alone is disclosed with its model (its `impyrt` form,
+/// which every such blyg reads). It used to say every generated word
+/// published with no model and no sources, on every contract 7 blyg.
 #[test]
 fn the_no_disclosure_notice_says_what_is_lost_and_what_to_do_instead() {
     use super::{NO_DISCLOSURE_TOAST, NO_DISCLOSURE_TOAST_SUB};
     assert_eq!(
         NO_DISCLOSURE_TOAST,
-        "This blyg records AI disclosure itself"
+        "This blyg doesn't record the sources of generated text"
+    );
+    // Which text: only what drew on other posts or pages.
+    assert!(
+        NO_DISCLOSURE_TOAST_SUB
+            .starts_with("Text generated here from other posts or pages will publish with")
+    );
+    assert!(
+        NO_DISCLOSURE_TOAST_SUB.contains("from its instruction alone is disclosed with its model")
     );
     // What is lost: the model and the sources, so the blygs the text drew on
     // get no credit in the post and no mention (spec §16.3's `source`

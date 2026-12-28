@@ -145,6 +145,7 @@ use crate::app::edit::clip_link::LinkFromClipboard;
 use crate::app::edit::copy_text::{CopyIdLink, CopyTextAndLink};
 use crate::app::edit::error_log::ShowErrorLog;
 use crate::app::edit::mark_generated::MarkSelectionGenerated;
+use crate::app::edit::scan_text::ScanText;
 use crate::app::edit::stub_clear::ClearStub;
 use crate::app::onboarding::blyg_setup::SetUpBlyg; // --- parity WP11 ---
 
@@ -1335,6 +1336,12 @@ fn all_rows() -> Vec<Keybind> {
             "Share the published post in front of you: Messages, Mail, Notes…",
             "Post › Share…"
         ),
+        // --- scan text --- (the Mac's: `menu_bar::MAC_ONLY_ACTIONS`)
+        menu_only!(
+            ScanText,
+            "Scan the text in an image into the post at the caret, read on this Mac",
+            "Post › Scan Text…"
+        ),
         // --- studio 0.71 --- (no key: for when a read failed)
         menu_only!(
             RetryReads,
@@ -2392,6 +2399,7 @@ pub fn bind_keys(cx: &mut App) {
     let _ = (ShowStaleQuotes, ShowSignals, CopyLink); // --- upkeep ---
     let _ = ShowCopiesElsewhere; // --- syndication ---
     let _ = Share; // --- system entry ---
+    let _ = ScanText; // --- scan text ---
     // --- writing additions ---
     let _ = (
         CopyTextAndLink,

@@ -390,6 +390,85 @@ fn a_blyg_that_takes_provenance_again_is_believed_next_launch() {
     );
 }
 
+/// The no-disclosure notice (`CoreEvent::ProvenanceUnavailable`) only
+/// where it is true. A blyg that takes no provenance from a client still
+/// discloses the text Burrow writes in the `impyrt` form: a scope naming
+/// only its model on every contract 7 studio, one naming its sources too
+/// from studio 0.83. Burrow used to say "no model and no sources" the
+/// moment the key was refused, on every contract 7 blyg. It says so now
+/// only when a save's answer shows the blyg didn't read the names a scope
+/// gives (a studio before 0.83), and then once.
+#[test]
+fn the_no_disclosure_notice_comes_only_where_names_go_unread() {
+    let told = |env: &Env| {
+        env.events()
+            .iter()
+            .filter(|e| matches!(e, CoreEvent::ProvenanceUnavailable))
+            .count()
+    };
+    let named = |src: &str| {
+        Some(ScopeProvenance {
+            model: "a-model".into(),
+            sources: vec![ProvenanceSource {
+                id: src.to_string(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        })
+    };
+
+    // A studio that reads names (0.83): nothing to say, model or sources.
+    let env = env_refusing_provenance();
+    env.mock.state().unresolved_sources = vec!["https://example.org/gone".into()];
+    let b = open(&env);
+    b.sync_now().unwrap();
+    // A post on another blyg: an id the way the protocol writes one.
+    let src = "0abcdefghjkmnpqrstvwxyz123";
+    let id = b.create_draft(Kind::Fragment, "draft").unwrap();
+    save_generated(&b, &id, "[TK]write a line[=]a generated line[/TK]");
+    assert!(!b.provenance_available(), "the key was refused");
+    b.save_with_provenance(
+        &id,
+        &format!("[TK]sum up ![[{src}]][=]a summary[/TK]"),
+        &[named(src)],
+    )
+    .unwrap();
+    b.sync_now().unwrap();
+    assert!(b.names_impyrt_sources(), "its answers read the names");
+    assert_eq!(told(&env), 0, "everything is disclosed: {:?}", env.events());
+    drop(b);
+
+    // A studio before 0.83: a scope naming only its model is still
+    // disclosed, so the refusal alone says nothing...
+    let env = env_refusing_provenance();
+    let b = open(&env);
+    b.sync_now().unwrap();
+    // A post on another blyg: an id the way the protocol writes one.
+    let src = "0abcdefghjkmnpqrstvwxyz123";
+    let id = b.create_draft(Kind::Fragment, "draft").unwrap();
+    save_generated(&b, &id, "[TK]write a line[=]a generated line[/TK]");
+    assert!(!b.provenance_available(), "the key was refused");
+    assert_eq!(told(&env), 0, "its model is disclosed: {:?}", env.events());
+    // ...and a scope naming a source, which it reads as an ordinary one,
+    // is said once, while the author is still writing.
+    b.save_with_provenance(
+        &id,
+        &format!("[TK]sum up ![[{src}]][=]a summary[/TK]"),
+        &[named(src)],
+    )
+    .unwrap();
+    b.sync_now().unwrap();
+    assert_eq!(told(&env), 1, "{:?}", env.events());
+    b.save_with_provenance(
+        &id,
+        &format!("[TK]sum up ![[{src}]][=]a longer summary[/TK]"),
+        &[named(src)],
+    )
+    .unwrap();
+    b.sync_now().unwrap();
+    assert_eq!(told(&env), 1, "said once");
+}
+
 // ------------------------------------------------- which reason it is
 
 /// Why a prune is withheld rides with the decision. Until 0.29.2 there was

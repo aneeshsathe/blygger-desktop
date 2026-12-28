@@ -68,6 +68,7 @@ rd-background-rule-off | covered by rd-browse-history
 rd-browse | covered by rd-browse-history
 rd-browse-peek | covered by rd-browse-history, rd-stream-fetch
 rd-changelog | covered by rd-browse-history
+rd-clip | covered by rd-in-response
 rd-compose-reader | covered by rd-browse-history
 rd-empty | covered by rd-browse-history
 rd-feed | covered by rd-browse-history
@@ -128,6 +129,8 @@ rd-title-marks | covered by rd-browse-history
 rd-title-marks-posts | covered by about
 rd-versions | covered by upkeep-diff
 saved-sheet | covered by about
+scan-text | covered by no-disclosure
+scan-text-done | covered by no-disclosure
 search | covered by conflict
 settings | covered by settings-full
 settings-background-keys | covered by settings-full
@@ -249,6 +252,7 @@ tut-raw-tab+ | covered by tut-cross-post+
 tut-reader | covered by tut-ring+
 tut-reader+ | covered by tut-cross-post+
 tut-ring | covered by tut-ring+
+tut-scan-text | covered by tut-consent
 tut-search | covered by tut-consent
 tut-serendipity | covered by tut-consent
 tut-settings-window | covered by tut-consent

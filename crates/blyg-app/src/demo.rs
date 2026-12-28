@@ -18,6 +18,10 @@ mod demo_window_tests;
 #[path = "scenes_039_tests.rs"]
 mod scenes_039_tests;
 
+#[cfg(test)]
+#[path = "scenes_041_tests.rs"]
+mod scenes_041_tests;
+
 /// The window a scene is shot in, given its main window: the Settings
 /// window when the scene left it open (a window of its own since 0.36.0, in
 /// front of the main one), else the main window. Its `BLYGGER_SNAPSHOT`
@@ -248,8 +252,9 @@ impl MainView {
             (Scene::Newer, 0) => self.demo_open("01J9QK3", window, cx),
             (Scene::Newer, 2) => self.server_newer("7.0.0", cx),
             // --- private items --- the sign-in that can't see private
-            // posts, and the blyg that records AI disclosure itself: the
-            // two notices contract 7 brought (`server_notice.rs`).
+            // posts, and the blyg that doesn't record the sources of
+            // generated text: two notices contract 7 brought
+            // (`server_notice.rs`).
             (Scene::PrivateHidden, 0) => self.demo_open("01J9QK3", window, cx),
             (Scene::PrivateHidden, 2) => self.private_items_hidden(cx),
             (Scene::NoDisclosure, 0) => self.demo_open("01J9QK3", window, cx),
@@ -263,6 +268,9 @@ impl MainView {
             (Scene::BlygWhatsNewWalk, n) => self.blyg_setup_demo(true, n, window, cx),
             (Scene::ClipRefused, n) => self.clip_refused_demo(n, window, cx),
             (Scene::ErrorLog, n) => self.error_log_demo(n, window, cx),
+            // --- 0.41 scenes ---
+            (Scene::ScanTextReading, n) => self.scan_text_demo(false, n, window, cx),
+            (Scene::ScanTextDone, n) => self.scan_text_demo(true, n, window, cx),
             // --- themes --- chrome surfaces, for the theme audit's captures.
             // A toast with a second line (shown late, so it's up at capture).
             (Scene::Toast, 0) => self.demo_open("01J9QK3", window, cx),

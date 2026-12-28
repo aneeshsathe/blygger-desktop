@@ -2,7 +2,9 @@
 //! - `cm-mention`: typing `@a` in a thread shows the mention popup.
 //! - `cm-spell`: misspellings underlined (the system spell checker).
 //! - `cm-spell-menu`: the spelling menu on a flagged word.
-//! - `cm-link`: typing `[[gar` shows the link picker, typed in the editor.
+//! - `cm-link`: typing `[[gar` shows the link picker, typed in the editor,
+//!   with `bracket-picker = on` (the default, `quotes`, leaves a typed `[[`
+//!   as text, so the scene turns it on, as the tour's picker step says).
 //! - `cm-quote`: typing `![[` on its own line in a thread: the quote picker.
 
 use blyg_core::LocalId;
@@ -32,6 +34,9 @@ impl MainView {
             (Scene::CmMention, 1) => self.demo_type("@", window, cx),
             (Scene::CmMention, 2) => self.demo_type("a", window, cx),
             (Scene::CmLink | Scene::CmQuote, 0) => {
+                if scenario == Scene::CmLink {
+                    self.prefs.bracket_picker = crate::composer::picker::BracketPicker::On;
+                }
                 self.composer_demo_open(window, cx);
                 let lead = if scenario == Scene::CmLink {
                     "\n\nSee also ["

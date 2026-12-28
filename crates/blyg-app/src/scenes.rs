@@ -139,6 +139,8 @@ scenes! {
         // generated text read, at the end of the post in the Reader.
         RdStreamDate = "rd-stream-date",
         RdGenRead = "rd-gen-read",
+        // --- video clips --- a post with a clip open in the Reader, a player.
+        RdClip = "rd-clip",
         RdHoppers = "rd-hoppers",
         RdHopperPicker = "rd-hopper-picker",
         RdPicks = "rd-picks",
@@ -353,7 +355,7 @@ scenes! {
         Newer = "newer",
         // --- private items --- contract 7's two new notices, which until
         // now no scene showed: this sign-in can't see your private posts;
-        // the blyg records AI disclosure itself. Both are sticky, so a
+        // the blyg doesn't record generated text's sources. Both are sticky, so a
         // shot catches them. And Saved's sheet, where its sync line is.
         PrivateHidden = "private-hidden",
         NoDisclosure = "no-disclosure",
@@ -388,6 +390,14 @@ scenes! {
         BlygWhatsNewWalk = "blyg-whats-new-walk",
         ClipRefused = "clip-refused",
         ErrorLog = "error-log",
+    }
+    /// app/scan_text.rs (--- 0.41 scenes ---): Post › Scan Text… on the
+    /// sample draft, a sign's image being read (the notice), then read (its
+    /// text at the end of the draft, "Scanned … words"); a canned reader
+    /// stands in for the helper
+    Main {
+        ScanTextReading = "scan-text",
+        ScanTextDone = "scan-text-done",
     }
 }
 

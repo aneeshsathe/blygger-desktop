@@ -57,6 +57,7 @@ mod access_ai;
 mod background;
 mod browse;
 mod clips; // --- video clips --- and impyrt sources (studio 0.81-0.83)
+pub use clips::CLIP_POST;
 mod contacts;
 mod discover;
 mod folders;
