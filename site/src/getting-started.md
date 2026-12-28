@@ -254,7 +254,7 @@ or move with ⇥ and the arrow keys, and the whole window and the Preview at
 the top of Settings take it on. A click or ⏎ keeps it; esc puts yours back
 (see [Themes](themes.md#choosing-a-theme)).
 
-![Settings](screenshots/settings.png)
+![The Settings window](screenshots/settings.png)
 
 ## Undo
 

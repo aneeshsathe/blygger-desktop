@@ -648,6 +648,8 @@ back, and ⌘L still reaches the omnibar.
 
 ![An image in the preview](screenshots/image-preview.png)
 
+![Describing a pasted image](screenshots/image-alt.png)
+
 ## Quoting other posts
 
 In a thread, `![[id]]` alone on a line **quotes** a post: yours, or one from a

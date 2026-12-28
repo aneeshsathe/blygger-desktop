@@ -40,7 +40,7 @@ spellcheck and paste-a-link-over-a-selection, and its footer says when ⇧⌘D
 will quote your selection into your draft (see
 [Universal quoting](reading.md#universal-quoting)).
 
-![The notes pane, with a markdown-notes note open, and Nearby beside a draft](screenshots/notes-drawer.png)
+![The notes pane, with a markdown-notes note open beside a draft](screenshots/notes-drawer.png)
 
 ### Your Markdown notes: the Notes tab
 

@@ -47,7 +47,6 @@ TABLE='
 light|search|1100|720|main
 dark|preview|1100|720|main|THEME=dark
 conflict|conflict|1100|720|main
-connect|connect|1100|720|main
 image-alt|image|1100|720|main
 lineage|rd-stream-lineage|1100|720|main
 lineage-ring|rd-stream-lineage-ring|1100|720|main
@@ -78,7 +77,6 @@ tangle-confirm|rd-tangle|1100|720|main
 tangle-parts|rd-stream-burst|1100|720|main
 tangle-preview|rd-tangle-preview|1100|720|main
 toolbar|tb-long|1100|720|main
-toolbar-dark|tb-main|1100|720|main|THEME=dark
 toolbar-narrow|tb-main|640|720|main
 tutorial|tut-kinds|1100|720|main
 versions|rd-pill|1100|720|main

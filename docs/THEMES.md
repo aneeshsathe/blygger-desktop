@@ -139,8 +139,8 @@ accent for one run.
 | `konkan` (Konkan harbour) | oceanic | a night sea with contour lines and soundings behind the posts list; the editor as a lit harbour, warm paper glowing in the sea; lantern rows; a tide sparkline of your last two weeks' writing in the status bar |
 | `konkan-night` (Konkan at night) | oceanic | Konkan's pair, with its ornaments and fonts: the night sea, lantern rows and tide sparkline as by day; a page of dark lamplit wood with warm cream text and a lantern-orange accent |
 
-Screenshots of each are in `docs/screenshots/themes/` (none yet of the two
-night variants).
+Screenshots of each are in `docs/screenshots/themes/`, the two night
+themes as `shola-night.png` and `konkan-night.png`.
 
 ## Fonts
 

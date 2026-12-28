@@ -74,6 +74,6 @@ details.
 | ![The notes pane beside a draft](screenshots/notes-drawer.png) | ![Spelling suggestions](screenshots/spellcheck.png) |
 | ![Picking a blyg after @](screenshots/mention-picker.png) | ![Dark theme](screenshots/dark.png) |
 | ![Quick capture](screenshots/quick-capture.png) | ![Publish sheet](screenshots/publish-sheet.png) |
-| ![Conflict resolution](screenshots/conflict.png) | ![Toolbar, with a disabled button's reason](screenshots/toolbar.png) |
+| ![Conflict resolution](screenshots/conflict.png) | ![The grouped toolbar, with a fragment over the limit](screenshots/toolbar.png) |
 | ![Quick capture's button row](screenshots/quick-capture-buttons.png) | ![Responses](screenshots/mentions.png) |
 | ![A profile, opened from a reading item](screenshots/profile.png) | ![Your own profile, with blogroll toggles](screenshots/profile-own.png) |
