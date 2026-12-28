@@ -199,8 +199,8 @@ on your blyg. Withdrawn posts are always in Background. On blygger-studio
   of the text (blygger-studio 0.68).
 - **Your own minor changes:** a version of yours the change classifier calls
   a typo, minor or refresh.
-- **Followed within 15 minutes:** a post its blyg followed with a newer one
-  within 15 minutes; a later version of it brings it back. It applies to
+- **Followed within 3 minutes:** a post its blyg followed with a newer one
+  within 3 minutes; a later version of it brings it back. It applies to
   your own posts in your reader too (blygger-studio 0.68).
 
 Settings shows only the rules your blyg offers (blygger-studio 0.61 has just
@@ -216,7 +216,7 @@ unchanged”, one that's off “○ Republished unchanged off”, and a toast sa
 **Why is it here?** A post a rule put in Background says why, on a small
 badge: “published with ‘A morning on the harbour wall’” (the thread it came
 with), “no words of its own”, “republished unchanged”, “quotes refreshed”,
-“quotes refreshed (rewritten)”, “small edit” or “followed within 15 min”.
+“quotes refreshed (rewritten)”, “small edit” or “followed within 3 min”.
 
 **+N parts.** When someone publishes a thread together with the items it
 quotes (with tangling, say), the parts go to Background and the thread says

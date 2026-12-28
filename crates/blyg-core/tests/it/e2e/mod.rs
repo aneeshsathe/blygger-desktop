@@ -5847,7 +5847,7 @@ impl Drop for RuleBack<'_> {
 }
 
 /// Turn studio 0.68's `superseded` rule off until the guard drops (an item
-/// followed by a newer one from its blyg within 15 minutes, as every post a
+/// followed by a newer one from its blyg within 3 minutes, as every post a
 /// test publishes is), so a test sees only the rules it's about; the guard
 /// puts back the value it had. `None` on a studio without the rule.
 ///

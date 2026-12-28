@@ -22,6 +22,22 @@ teaches something new in the tour, set the newest entry's `version` in
 Pending changes are fragments in `changes/unreleased/`; the release stitches
 them in here.
 
+## [0.40.1] - 2026-12-27
+
+### Fixed
+- **Background: "Followed within 3 minutes", as the studio measures it.** An
+  item its blyg followed with a newer item goes to Background only when the
+  newer one came within 3 minutes, the studio's window since studio#183;
+  Burrow still said, and its sample data worked out, 15 minutes
+  (`blyg_core::background::SUPERSEDED_WINDOW_MS`). The rule's name in
+  Settings, its hint and its why badge say 3 minutes. The studio's own
+  Settings still says 15; its rule is 3.
+
+### Not verified
+- **Nothing new on screen.** 0.40.1 changes a constant, its words and one
+  sample post's time; the Background tests cover the window at 3 minutes
+  exactly and one millisecond past, and the sample placing.
+
 ## [0.40.0] - 2026-12-27
 
 Parity with Blygger Studio 0.86.0, which Burrow now targets (contract 7.10.0,

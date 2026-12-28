@@ -5,6 +5,16 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.40.1
+
+A small fix to match the studio. **Background's "Followed within 3
+minutes"**: when a blyg you read posts again soon after, the earlier post
+goes to Background only if the newer one came within 3 minutes. That's
+the studio's window; Burrow still said, and showed in its sample data, 15
+minutes. The rule's name in Settings, its hint and the badge on such a post
+now say 3 minutes. (The studio's own Settings page still says 15, though its
+rule is 3.)
+
 ## Burrow 0.40.0
 
 Parity with Blygger Studio 0.86. Signing in to your blyg now lasts as long

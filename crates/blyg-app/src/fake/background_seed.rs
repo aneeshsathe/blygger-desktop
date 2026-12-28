@@ -32,7 +32,7 @@ pub const RUE_SAME: &str = "01k2rve0same00000000000001";
 // --- studio 0.68's measured rules ---
 /// Ada's post, v2 a typo fix of v1 (a small edit).
 pub const ADA_SMALL: &str = "01k2ada0sma11edit000000001";
-/// Lin's quick note, and the one Lin followed it with six minutes later.
+/// Lin's quick note, and the one Lin followed it with two minutes later.
 pub const LIN_DRAFT: &str = "01k211n0draft0000000000001";
 pub const LIN_FOLLOW: &str = "01k211n0f0110w000000000001";
 /// Rue's thread quoting Ada's post: v2 refreshed the quote to Ada's v2.
@@ -170,7 +170,7 @@ pub fn rows(now: DateTime<Utc>) -> Vec<ReadingItem> {
             LIN_FOLLOW,
             Kind::Fragment,
             2,
-            now - d(1) - h(6) + m(6),
+            now - d(1) - h(6) + m(2),
             LIN_FOLLOW_V2,
             &[],
         ),
@@ -275,8 +275,8 @@ pub fn entries(rules: &[(String, bool)]) -> Vec<(Key, EntryBackground)> {
     if is_near_same(ADA_SMALL_V1, ADA_SMALL_V2) {
         add(key("sub-ada", ADA_SMALL), "near-same", None);
     }
-    // Lin's follow-up came six minutes after the draft was last active.
-    if supersedes(6 * 60_000, 0) {
+    // Lin's follow-up came two minutes after the draft was last active.
+    if supersedes(2 * 60_000, 0) {
         add(
             key("sub-lin", LIN_DRAFT),
             SUPERSEDED,

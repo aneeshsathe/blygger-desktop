@@ -1472,7 +1472,7 @@ pub const STEPS: &[Step] = &[
         caption: ui_text(
             "“Raw” lists what came in from the blygs you read, newest first, as it arrived: \
                   nothing moved to Background, nothing folded under a thread. Small edits, \
-                  refreshed quotes and posts their blyg followed within 15 minutes go to \
+                  refreshed quotes and posts their blyg followed within 3 minutes go to \
                   Background now; Settings (⌘,) has a switch for each rule. Click Raw.",
         ),
         keys: &[Key::RawTab],
