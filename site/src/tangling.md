@@ -96,7 +96,7 @@ reading list. Burrow puts them in **Background** with a badge,
 
 - **p** unfolds the parts under the thread, and **1**–**9** opens one.
 - Readers who want parts in their main lists turn off **Parts published with
-  a thread** in Settings › Background.
+  a thread** on the BACKGROUND row of Settings (⌘,).
 
 ## When Burrow says no
 

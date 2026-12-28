@@ -14,10 +14,44 @@ how to use them.
 | `$x^2$`, `$$…$$` | a formula | anywhere |
 | `/* … */` | a note to yourself, never published | anywhere |
 | `[TK]instruction[/TK]` | a gap for later, or for AI | anywhere |
+| `[TK]impyrt=…[/TK]` | text marked as generated, disclosed when you publish | anywhere |
+| `==words==`, `~~words~~` | highlighted, struck through | anywhere |
+| `x^2^`, `H~2~O` | superscript, subscript | anywhere |
+| `![](clip.mp4)` | a video clip (MP4 or WebM), uploaded by attaching it | anywhere |
 
 Links, quotes and labels are under
 [Quoting other posts](writing.md#quoting-other-posts), and TK under
-[TK: gaps for later](writing.md#tk-gaps-for-later).
+[TK: gaps for later](writing.md#tk-gaps-for-later). The formatting marks
+are under [The formatting row](writing.md#the-formatting-row-aa), and
+images and clips under
+[Links, mentions, images and spelling](writing.md#links-mentions-images-and-spelling).
+
+## Generated text: `[TK]impyrt=…[/TK]`
+
+Text that Burrow's own AI writes into a post is saved in the studio's
+`impyrt` form, which names the model and the posts and pages it drew on:
+
+```markdown
+[TK]impyrt claude-sonnet-5 ![[01J9ZK3Q7T5V8X2B4N6M0PQRST]] [a page](https://blyg.example.com/notes/)[=]The generated words.[/TK]
+```
+
+Your blyg discloses it as generated when you publish, and from studio 0.83
+records the sources it names. A name it can't find never stops a save;
+Burrow mentions it quietly in the status bar. You can mark text
+from elsewhere the same way: select it and choose **Post › Mark Selection
+as Generated**, and it becomes `[TK]impyrt=…[/TK]`. Name the model if you
+like, `[TK]impyrt <model>=…[/TK]`.
+
+The editor draws the `[TK]impyrt …[=]` and `[/TK]` markers faded, since
+they're part of the text your blyg needs, not words of yours. The preview
+shows the passage as it will be published. See
+[AI helpers](ai.md) for what's sent where.
+
+## Superscript and web addresses
+
+Superscript and subscript hold no spaces: `x^2^` and `H~2~O` work, `^two
+words^` stays as written. A web address inside `^…^` ends at the closing
+`^`, as on your blyg's pages.
 
 ## Mathematics
 

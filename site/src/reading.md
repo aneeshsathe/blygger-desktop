@@ -99,7 +99,7 @@ right.
   through its posts, ⏎ opens one, and a post not on this Mac yet says so and
   arrives with the next sync. When your blyg hands the feed to an external
   agent (below), **Burrow's own AI can be that agent** with the provider you set up in
-  Settings › AI: press ⌥⌘E in the tab (or Blyg › Write an Agentic Feed
+  Settings › AI: press ⌥⌘E in the tab (or Blyg › Agentic Feed › Write an
   Edition Now, or click "Write an edition now" above it), or turn on
   Settings › Agentic feed › "Write the edition after a sync" to have one
   written in the background after a sync that brings new posts, at most
@@ -323,7 +323,9 @@ already on your Mac. Nothing is fetched to search.
 **Mark read or unread.** ⌘-click and ⇧-click pick several posts, ⌘A picks
 every post in the list, and esc lets go. **r** marks the picks (or the open
 post) read, **u** unread; the right-click menu says how many (*Mark 3
-Unread*).
+Unread*). **⌘Z** (Edit › Undo) takes back the last mark, as it takes back
+a Save, a hopper change or a quote-tray change; the Edit menu names what it
+will undo, and ⇧⌘Z does it again.
 
 **Mark all read.** ⇧R on the reading screen, in the Stream or the Reader,
 marks everything to read in what you're looking at: the source the list
@@ -343,7 +345,9 @@ unread syncs too. Otherwise it stays on this Mac.
 
 **Subscriptions** take their name from the blyg or feed, and follow it when
 it changes. Right-click one for **Rename…** (your own name, kept as you
-set it), **Use the Blyg's Own Name** to hand it back, and **Resync**.
+set it) and **Use the Blyg's Own Name** to hand it back. A blyg's menu
+also has **Resync**, which asks your blyg to read that blyg again and says
+how many posts changed (*Resynced Rue · 3 changed*); a plain feed has none.
 **⇧⌘R** (Blyg › Feeds › Resync All Feeds) asks your blyg to poll every
 subscription at once.
 Each subscription on the Subscriptions screen says when your blyg last
@@ -382,8 +386,13 @@ Text you haven't posted is kept across screens and restarts. A post that
 fails keeps the text and says why; trying again won't make a second post.
 The Posts screen is unchanged.
 
-Burrow now opens on Reading. It stays on Posts during the first-run setup
-and the tour, and when there's no blyg to read from.
+When you relaunch Burrow, it reopens where you were: the same screen, the
+reading source and the post open in it, and the list scrolled to the same
+place. A source you've since removed reopens as the Feed, and a post you
+marked unread is selected in the list rather than opened (opening it would
+mark it read). With nothing to come back to, Burrow opens on Reading. It
+stays on Posts during the first-run setup and the tour, and when there's no
+blyg to read from.
 
 ## Which one do I use?
 
@@ -574,6 +583,14 @@ makes:
 - **→ Notes**: adds the post to your [notes](notes-and-browser.md).
 - **Open Public Permalink**, and More like this / Less like this (👍 / 👎). Post ›
   Copy URL copies its address.
+- **Share…**, in a post's right-click menu, hands the post's page to the
+  Mac's share sheet. Windows has no share sheet yet: use Copy URL. See
+  [Links, sharing, printing and notifications](links-and-sharing.md).
+
+**Video clips** in a post play in place, in the reader, in quoted posts and
+in the preview: the clip's poster with the player's controls, and nothing
+loads beyond its first frame and length until you press play. A clip never
+starts, loops or mutes by itself, and only one served over https plays.
 
 ### Read it on the author's site
 
@@ -643,9 +660,9 @@ covers every version so far, ending with this one.
 
 ### Signals
 
-**Blyg › Upkeep › Signals…** is your private record: the posts you liked, the ones
-you disliked, and an activity log of what you did (thumbs, hoppers, replies,
-forks and quotes), newest first. Nothing in it is published, and it shows no
+**Blyg › Upkeep › Signals…** is your private record: the posts you marked
+**More like this** (👍) and **Less like this** (👎), and an activity log of
+what you did (thumbs, hoppers, replies, forks and quotes), newest first. Nothing in it is published, and it shows no
 counts. 1–3 switch lists, and ⏎ opens a post in Reading when you still hold
 it.
 
@@ -890,6 +907,9 @@ links, the time zone for dates on your pages, **Accept mentions**, where you
 type to search in the `[[` picker (**Writing**), and the blyg's **Mode**
 (Publish mode or [Notebook mode](writing.md#notebook-mode-private-posts)), on
 blygs that report them.
+**Blyg › Set Up Your Blyg…** walks through the same settings one step at a
+time, as the studio's setup does (see
+[Setting up your blyg](getting-started.md#setting-up-your-blyg)).
 
 ![Responses](screenshots/mentions.png)
 
@@ -922,8 +942,10 @@ settings page does (each section shows when your blyg's studio offers it):
   is one, the status bar says so quietly, with a link to the release notes.
 - **Extensions:** your studio's own extensions, on or off.
 
-Nothing reaches your blyg until **Save** (⌘⏎). If your blyg refuses
-something, the sheet says why in its words.
+Nothing reaches your blyg until **Save** (⌘⏎), and Save sends only what
+you changed. If your blyg refuses something, the sheet says why in its
+words.
+
 ## Address book
 
 On studio 0.56 or later, your blyg keeps an address book, and **Blyg ›

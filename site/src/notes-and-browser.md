@@ -40,7 +40,7 @@ spellcheck and paste-a-link-over-a-selection, and its footer says when ⇧⌘D
 will quote your selection into your draft (see
 [Universal quoting](reading.md#universal-quoting)).
 
-![The notes pane, with a markdown-notes note open, and Nearby beside a draft](screenshots/notes-drawer.png)
+![The notes pane, with a markdown-notes note open beside a draft](screenshots/notes-drawer.png)
 
 ### Your Markdown notes: the Notes tab
 
@@ -67,7 +67,9 @@ each with Remove, and has its own **Add folder…**.
 
 A link in a post opens in a pane that slides in from the right, over the
 reading view. ⌘-click opens it over the whole area, ⌥-click opens your default
-browser instead, and esc closes it. ⇧⌘B brings back the last page. It's on
+browser instead, and esc closes it. ⇧⌘B (View › Show Browser Pane, which
+says Hide Browser Pane while it's open) brings back the last page, and
+**View › Open Browser…** opens it with the address field ready. It's on
 macOS and Windows (where the keys are Ctrl+click, Alt+click and
 Ctrl+Shift+B).
 

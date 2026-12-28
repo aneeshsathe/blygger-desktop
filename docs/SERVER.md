@@ -3,9 +3,11 @@
 Burrow talks to a blyg's **owner API**: blygger-studio's private authoring and reading
 API (https://github.com/blygger/blygger-studio), documented as an OpenAPI contract
 (`openapi.json`; route guide in its `docs/api.md`). Burrow 0.16 and later speak
-**API contract 5.x** (6.x since 0.27.3, 7.x since 0.29.2), which means **blygger-studio 0.49.12 or later**. It is tested
-end to end against **studio 0.49.12** (contract 5.0.0), and every route it uses is
-checked against that `openapi.json` in its tests (`crates/blyg-core/tests/fixtures/`).
+**API contract 5.x** (6.x since 0.27.3, 7.x since 0.29.2), which means **blygger-studio 0.49.12 or later**
+(`MIN_STUDIO`). Burrow 0.40 targets **studio 0.86.0** (contract 7.10.0): its end-to-end
+tests run against that studio (`docs/CORE.md`), and the routes it uses are checked
+against both the floor's `openapi.json` (5.0.0) and the target's `openapi-current.json`
+(7.10.0) in its tests (`crates/blyg-core/tests/fixtures/`).
 
 **A stock blygger-studio is fully supported.** Nothing in this app needs a patched
 server: writing, publishing, versions, pins, media, subscriptions, mentions, settings,
@@ -22,7 +24,7 @@ blyg is too old):
    `https://blyg.example.com/blyg/` answers at `https://blyg.example.com/blyg/api/…`).
    It is authenticated, so a refused credential stops the check (`401`), never passing
    as "an older studio".
-2. Its `contractVersion` decides. **Majors 5 and 6** are spoken in full. Anything
+2. Its `contractVersion` decides. **Majors 5 to 7** are spoken in full. Anything
    older, or no capabilities route (a `404`: a studio before 0.49.7, or a Worker
    fork), is too old. A newer major, or a version that isn't a number, is **newer**:
    Burrow warns once a session, keeps syncing what the capabilities offer, and prunes
@@ -58,12 +60,16 @@ asked again without it only when a 400 names the key (studio 0.49's strict body:
   of your blyg, opens the studio's consent page, and keeps the grant (a one-hour access
   token, renewed with a rotating refresh token while the grant lasts: from studio 0.84
   for as long as Burrow keeps renewing it, ending after 90 days without a renewal;
-  before, at most 30 days after your studio sign-in) in your Keychain. Signing out revokes it. The protected
+  before, at most 30 days after your studio sign-in) in your Keychain. Burrow treats
+  the end a token names as a hint, not a verdict: it renews past it, and gives the grant
+  up only when the blyg refuses a renewal. Renewals keep `offline_access` (no narrower
+  scope is sent), which studio 0.84 requires. **Blyg › Client Access…** shows each
+  grant's "last renewed" and "ends if unused" dates, as the studio's page does. Signing out revokes it. The protected
   resource is `{blyg-url}/api` (under the mount). A grant made by an older Burrow for
   the host-rooted `{origin}/api` keeps refreshing as it was issued; nothing is migrated.
 - Or make an **API token** in Studio → More → Client access (REST API, every permission
-  the page offers: read, draft, publish, manage, `reading:state` and private; it lasts
-  30 days) and paste it. A token missing a permission gets a 403 that names it, by the
+  the page offers: read, draft, publish, manage, `reading:state` and private; a manual
+  token still expires 30 days after it's made, on every studio) and paste it. A token missing a permission gets a 403 that names it, by the
   name that page prints (`oauth::permission_name`). The Connect sheet asks for the same
   list (`oauth::MANUAL_TOKEN_PERMISSIONS`).
 - Or the **studio password**: Burrow signs in at `{blyg-url}/studio/login` like the
@@ -350,9 +356,12 @@ publishing and deleting a hopper are direct calls that need the blyg to answer.
   page shows responses from that and the settings' `showResponsesDefault`.
 - Items carry no permalink. The app uses `{blyg-url}/f/{id}` (`t/` for threads);
   `blyg-url` includes any mount path.
-- `GET /api/settings` carries many keys Burrow doesn't use (`customTheme*`, `font`,
-  `feedOrder`, `frontPage`, `postsPath`, `links*`, `setup`, `defaults`, `feedOrders`, …).
-  Burrow ignores them, and its `PATCH` sends only the keys it owns.
+- `GET /api/settings` carries many keys. Blyg › Site Settings…, Blyg › Site… and
+  the setup walk (Blyg › Set Up Your Blyg…) read and set the ones they show
+  (the title, profile and links, the time zone, Mode, picker typing, the themes
+  including `studioTheme`, `frontPage`, `postsPath`, the menu, …). Every `PATCH`
+  names only the keys that changed (`Settings::changes_from`), so a setting changed
+  meanwhile elsewhere is never written back over.
 - Pause and resume are `PATCH /api/subscriptions/:id {paused}`. Settings, mention hiding
   and subscription edits are `PATCH` too.
 - Mentions may have `relation: "source"` (generated text drew on your post).
@@ -387,9 +396,11 @@ publishing and deleting a hopper are direct calls that need the blyg to answer.
   - `GET /api/items/:id` carries `hoppers: [{id, name, public}]`, which Burrow reads so
     a raise-to-public can name the public collections the item would appear on.
   - `GET /api/settings` carries `defaultVisibility` and `setupSeenVersion`, and Burrow's
-    `PATCH` sends both back when it holds them. `setupSeenVersion` is **carried and
-    never acted on**: Burrow has a tour of its own, and the key is here so a settings
-    write from Burrow doesn't clear what the web studio set.
+    `PATCH` sends `defaultVisibility` when the blyg's Mode is changed. `setup` and
+    `setupSeenVersion` drive Blyg › Set Up Your Blyg…: a blyg whose setup was never
+    done is offered the studio's walk, and one whose studio has settings newer than
+    `setupSeenVersion` is offered a walk of only those. A finished or skipped walk
+    writes both, and nothing else it didn't change.
   - `Item.status` gained `private` in contract 6.4.0. A private item comes down the
     ordinary `GET /api/items` walk with that status; Burrow never asks
     `?status=private` separately.
