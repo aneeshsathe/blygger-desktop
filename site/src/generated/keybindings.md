@@ -194,6 +194,7 @@
 | Save every subscription as an OPML file | File › Export Subscriptions as OPML… |
 | Download your blyg's backup (every post, version, setting and file) in your browser, where you're signed in | File › Download Backup… |
 | Share the published post in front of you: Messages, Mail, Notes… (macOS only) | Post › Share… |
+| Scan the text in an image into the post at the caret, read on this Mac (macOS only) | Post › Scan Text… |
 | Retry reads: ask your blyg again, and read again what failed and the lists on screen | Blyg › Feeds › Retry Reads |
 | Discover blygs listed on blygger.com that you don't follow yet | Blyg › Subscribe › Discover Blygs… |
 | The blyg's site settings (title, bio, links) | Blyg › Site Settings… |
