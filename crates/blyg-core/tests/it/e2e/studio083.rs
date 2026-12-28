@@ -70,6 +70,11 @@ pub(super) fn generated_text_names_its_sources() {
     let dir = tempfile::tempdir().unwrap();
     let e = e2e();
     let b = manual(dir.path());
+    let events = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    {
+        let ev = events.clone();
+        b.set_event_sink(Box::new(move |e| ev.lock().unwrap().push(e)));
+    }
     let t = tag("impyrt");
     let (_, src) = published(&b, Kind::Fragment, &format!("{t} a source"), None);
     let text =
@@ -99,6 +104,18 @@ pub(super) fn generated_text_names_its_sources() {
     assert!(
         !b.publish_would_hide_generated(&it),
         "disclosed: nothing to warn of"
+    );
+    // Nor while writing: the blyg refused the provenance key, but the text
+    // discloses its model and sources itself, so the no-disclosure notice
+    // would be false here.
+    assert!(
+        !events
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|e| matches!(e, CoreEvent::ProvenanceUnavailable)),
+        "{:?}",
+        events.lock().unwrap()
     );
 
     // A scope typed by hand in front of it: the record stays with its scope.

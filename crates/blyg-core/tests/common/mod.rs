@@ -215,6 +215,11 @@ pub struct State {
     pub contacts: Option<Vec<Value>>,
     /// Handles a publish reports as `unresolvedHandles`.
     pub unresolved_handles: Vec<String>,
+    /// --- impyrt sources --- Names every item create and edit answers
+    /// with as `unresolvedSources`: a studio that reads the sources an
+    /// `impyrt` scope names (0.83, contract 7.10.0). Empty: a studio before
+    /// it, which says nothing of them.
+    pub unresolved_sources: Vec<String>,
     /// `(sub, remote id)` of the rows `GET /api/reading?mentions=true`
     /// lists (`None`: the parameter isn't served, 400).
     pub mention_keys: Option<Vec<(String, String)>>,
@@ -655,6 +660,15 @@ fn overlay(mut defaults: Value, over: &Value) -> Value {
 }
 
 /// The contract's `Item`.
+/// An item write's answer, with the names it couldn't resolve
+/// (`State::unresolved_sources`) when there are any.
+fn with_unresolved(mut answer: Value, names: Vec<String>) -> Value {
+    if !names.is_empty() {
+        answer["unresolvedSources"] = json!(names);
+    }
+    answer
+}
+
 fn item_json(it: &SItem) -> Value {
     json!({
         "id": it.id,
@@ -1223,11 +1237,12 @@ fn dispatch(req: &Req, s: &mut State, segs: &[&str]) -> Reply {
                     "fragment"
                 };
                 let id = s.add_item(kind, body["contentMd"].as_str().unwrap_or(""));
+                let unresolved = s.unresolved_sources.clone();
                 let it = s.items.get_mut(&id).unwrap();
                 if let Some(st) = body.get("stubOf") {
                     it.stub_of = st.clone();
                 }
-                (201, item_json(it))
+                (201, with_unresolved(item_json(it), unresolved))
             }
             Some("fork") => {
                 let id = s.add_item("fragment", "forked content");
@@ -1294,7 +1309,8 @@ fn dispatch(req: &Req, s: &mut State, segs: &[&str]) -> Reply {
                 it.stub_of = st.clone();
             }
             it.revision += 1;
-            (200, item_json(it))
+            let answer = item_json(it);
+            (200, with_unresolved(answer, s.unresolved_sources.clone()))
         }
         ("DELETE", ["api", "items", id]) => {
             let Some(it) = s.items.get(*id) else {
