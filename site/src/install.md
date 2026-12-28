@@ -156,20 +156,26 @@ WebView2 download page.
 
 ### What's different from the Mac
 
-- **Keys.** Every ⌘ shortcut is **Ctrl** on Windows: Publish is Ctrl+Enter,
-  search is Ctrl+L. The one exception is Versions, Ctrl+Shift+Y rather than
-  Ctrl+Y, which is Redo on Windows. Tooltips, the menu, the tour and the app's
-  own messages show the Windows keys. The [shortcut tables](keys.md) are
-  written the Mac way.
+- **Keys.** Most ⌘ shortcuts are **Ctrl** on Windows: Publish is
+  Ctrl+Enter, search is Ctrl+L. Where that would clash with a Windows
+  convention or with another key, Windows has its own: Redo is Ctrl+Y, so
+  Versions is Ctrl+Shift+Y; Find Next is F3; Burrow Help is F1; Paste and
+  Match Style is Ctrl+Shift+V; Saved is Alt+B and the profile Alt+I (⌃⌘B
+  and ⌃⌘I on the Mac, since Ctrl+B and Ctrl+I are bold and italic); the
+  command palette is Ctrl+Shift+P; and Find and Replace is Ctrl+H.
+  Tooltips, the menu, the tour and the app's own messages show the Windows
+  keys. The [shortcut tables](keys.md) are written the Mac way.
 - **Menu.** Windows has no menu bar, so a **Menu** button at the top left of
-  the window lists every menu item, including the ones without a key
-  (Subscribe…, Site Settings…, Open Config File).
+  the window opens a menu of its own, with a check mark by each toggle
+  that's on. It has the Mac's menus without the Burrow and Window ones:
+  **File** also holds Settings, Check for Updates, Open Config File, Reload
+  Config and Exit, and **Help** ends with About Burrow.
 - **Title bar.** The window keeps the normal Windows title bar.
 - **Sheets.** Their keys (⏎, esc, 1, 2) are buttons too, and Settings › AI
   has **Save** and **Done** buttons.
 - **Where things live.** The config file is
-  `%USERPROFILE%\.config\blygger\config`, as on the Mac (Menu › Open Config
-  File creates it and opens it in Notepad); `%APPDATA%\Blygger\config` is
+  `%USERPROFILE%\.config\blygger\config`, as on the Mac (Menu › File › Open
+  Config File creates it and opens it in Notepad); `%APPDATA%\Blygger\config` is
   read after it, in place of the Mac's `~/Library/Application Support` one,
   and user themes go in `%USERPROFILE%\.config\blygger\themes\`. The local database, caches and media are in
   `%LOCALAPPDATA%\Blygger\`. Sign-ins and AI keys are in **Windows Credential
@@ -181,7 +187,7 @@ WebView2 download page.
   A theme or config file that names a macOS font gets its Windows equivalent
   too, so Fortress uses Consolas. The bundled fonts, including the defaults,
   are the same everywhere.
-- **About.** Menu › About Burrow names Windows as the system, and opens
+- **About.** Menu › Help › About Burrow names Windows as the system, and opens
   Explorer where the Mac app opens Finder.
 - **The browser pane.** Links open in the pane beside your reading, as on
   the Mac (Ctrl+click opens it over the whole reading area, Alt+click goes to
@@ -217,7 +223,10 @@ when you report the bug.
 
 ### Known gaps
 
-No installer, auto-update or code signing yet. Keyboard focus between the
+No installer, auto-update or code signing yet. Nor are there `blygger://`
+links, Share… or notifications on Windows yet: Post › Copy URL does what
+Share… would, and the notifications setting says it shows nothing there.
+Print (Ctrl+P) goes through WebView2's own print dialog. Keyboard focus between the
 preview and the editor is simpler than on the Mac: when the preview hides or
 the window regains focus, the keyboard goes back to the editor.
 

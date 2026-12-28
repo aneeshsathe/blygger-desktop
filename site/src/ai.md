@@ -99,14 +99,15 @@ British spelling."). See [Configuration](config.md#ai-provider).
 | Helper | What it does |
 |---|---|
 | Fill a gap here | Inserts an empty `[TK][/TK]` at the caret for you to fill in. |
-| Shorten to fit 1000 | Also **⌃⇧⌘G**. Rewrites a fragment to fit, shown as a word diff: ⏎ accepts, esc rejects. |
+| Shorten to fit 1000 | Also **⌃⇧⌘G**. Rewrites a fragment to fit, shown as a word diff: ⏎ accepts, esc rejects. A post already within 1000 characters says so, and no model is asked. |
 | Continue this thought | Writes on from the caret. |
 | Outline a thread | Drafts the outline of a new thread. |
-| Proofread | Typos and grammar only, applied as a plain edit. |
+| Proofread | Typos and grammar only, as suggestions. Every fix is listed, each kept to start with: ↑/↓ move, Space (or a click) keeps or skips one, ⏎ applies the ones you kept. Each fix applied is disclosed as generated. |
 | AI reply | From a post you're reading: a reply stub with a first draft. |
 
 Each generating helper writes its text as a TK span, so the preview tints it
-and it's disclosed like any gap.
+and it's disclosed like any gap. On Windows, Generate is Ctrl+G and Shorten
+Ctrl+Shift+G.
 
 ## AI on your blyg
 
@@ -168,14 +169,32 @@ takes a client's disclosure. Burrow records which model wrote each gap and
 sends it to your blyg with the text (see
 [Server requirements](server.md)).
 
-**A blyg on blygger-studio 0.73 or later records disclosure itself and no
-longer accepts Burrow's.** On such a blyg, text generated here publishes with
-no model and no sources attached. Burrow asks your blyg once a session, and
-when that's the answer it tells you while you're still writing rather than
-waiting for the publish sheet, so the choice isn't sprung on you after a whole
-post. The warning before publishing stays as a backstop, with Cancel the
-default. Proofreading's fixes are disclosed too: each one you accept is
-written as generated text naming the model.
+**A blyg on blygger-studio 0.73 or later records disclosure itself and takes
+none from an app.** So Burrow writes what its AI generates in the form such a
+blyg reads in the text itself, the studio's `impyrt` form, naming the model
+and the posts and pages the text came from:
+
+```markdown
+[TK]impyrt claude-sonnet ![[01J9ZK3Q7T5V8X2B4N6M0PQRST]] [blyg.example.com](https://blyg.example.com/t/tides/)[=]The tide tables were an hour out.[/TK]
+```
+
+Every such blyg discloses the model. From studio 0.83 it records the sources
+too, and lets each blyg it names know, as a `source` mention. The editor
+draws the `[TK]impyrt …[=]` and `[/TK]` faded, so the text reads quietly; they
+stay in the text, since the blyg needs them. A name your blyg couldn't match
+to a post is a quiet note in the status bar, never a refusal. A gap in this
+form can't be generated again: its instruction has made way for the names
+(⌘Z brings it back). A reply names the post it answers, and proofreading's
+fixes are disclosed too, each one you keep written as generated text naming
+the model.
+
+On a studio from 0.73 to 0.82, which doesn't read the sources yet, publishing
+text that names them asks first ("This will publish without AI disclosure"),
+with Cancel the default.
+
+**Text from another AI tool** is yours to disclose: select it and choose
+**Post › Mark Selection as Generated** (see
+[TK: gaps for later](writing.md#tk-gaps-for-later)).
 
 If generated text in a thread holds a quote (`![[id]]` on its own line) that
 the gap's instruction didn't ask for, the publish sheet warns you: publishing

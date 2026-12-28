@@ -71,7 +71,7 @@ in:
 - **API token**: make one in your studio under **More › Client access**
   (REST API, with every permission; allow **reading:state** so read marks
   sync) and paste it. It lasts 30 days. Once Burrow is connected,
-  **Blyg › Client Access…** makes and revokes tokens too.
+  **Blyg › Client Access…** makes one too (**Create a Manual Token…**).
 - **Studio password**, as a fallback.
 
 It checks them with the server before saving anything, and says plainly what's
@@ -94,6 +94,12 @@ If your blyg later refuses Burrow's sign-in (a token expired or was revoked,
 or the server changed), Burrow stops syncing instead of retrying, keeps every
 change waiting on your Mac, and opens the sign-in sheet to say why. Signing in
 again sends what waited.
+
+**Blyg › Client Access…** lists every sign-in and token that can act as you
+on your blyg, under **Authorizations**, in the studio's words: a manual
+token says when it **expires**, and a browser sign-in when it was **last
+renewed** and when it **ends if unused**. Revoke any one there, or all of
+them with **Revoke All Client Access…**.
 
 ### The private-posts permission
 
@@ -149,12 +155,13 @@ Switch Blyg…), to see every blyg you're signed in to. Press a number, or
 ⌃⌘1–⌃⌘9 from anywhere, to switch. On Windows those are Ctrl+Shift+L and
 Ctrl+Shift+1–9. **Add a blyg…** signs in to another without leaving the
 first. Burrow keeps one blyg per host: a second blyg on the same host (at
-another port or path) needs the first one signed out.
+another port or path) needs you to log out of the first.
 
 Each blyg keeps its own posts, drafts and reading on your Mac, and its own
 sign-in in the Keychain. Switching saves what you're typing first. Changes
-waiting to sync on one blyg sync when you switch back to it. **Manage…**
-signs you out of a blyg, keeping or deleting its local copy.
+waiting to sync on one blyg sync when you switch back to it. **Blyg ›
+Manage Blygs…** logs you out of a blyg, keeping or deleting its local copy,
+and **Blyg › Log Out…** logs out of the one you're writing to.
 
 In the [config file](config.md), `blyg-url` is the blyg you're writing to
 and `blyg` lines list them all (written once you have two). From the command
@@ -183,6 +190,21 @@ even those don't fit, the last buttons go into a **»** menu at the end of the
 row.
 `show-buttons = false` (or Settings, ⌘,) gives the keyboard-only window.
 
+The **menus** are a Mac app's, in the usual order: Burrow, File, Edit,
+Format, View, Blyg, Post, Window, Help. Blyg holds your blyg and what you
+read (with Feeds, Subscribe, Agentic Feed and Upkeep submenus); Post holds
+what you do to the post in front of you (with a Tangle submenu for quoting
+and linking). A menu item that turns something on shows a check mark while
+it's on. On Windows the **Menu** button has the same menus,
+with Settings, Check for Updates and Exit under File and About Burrow at the
+end of Help. Every command is in the command palette too (⌃⌘P; Ctrl+Shift+P on
+Windows), which also finds a renamed command by its old name.
+
+**The posts list's width.** Drag the line between the posts list and the
+editor to make the list wider or narrower; a double-click puts the usual
+width back, and Burrow keeps the one you chose. **View › Wider List** and
+**Narrower List** do it a step at a time from the keyboard.
+
 | | |
 |---|---|
 | ![The toolbar](screenshots/toolbar.png) | ![The toolbar in a narrow window](screenshots/toolbar-narrow.png) |
@@ -191,8 +213,13 @@ row.
 Every shortcut is listed in [Keyboard shortcuts](keys.md).
 
 The window reopens where you left it, at the same size and on the same display
-(the main one, if that display is gone). It starts on Reading, whatever you had
-open. On a Mac, ⌘W closes it and leaves Burrow running: a click on the Dock
+(the main one, if that display is gone), and on what you had open: the screen
+you were on, the post in the editor, the reading source and the post open in
+it, and how far each list was scrolled. A source you've since removed reopens
+as the Feed, and a reading post you'd marked unread is chosen in the list, not
+opened (opening it would mark it read). Launched on another blyg, only the
+screen comes back, and with nothing to come back to it starts on Reading. On
+a Mac, ⌘W closes it and leaves Burrow running: a click on the Dock
 icon opens it again, and the icon's menu (right-click) has New Post, Quick
 Capture, Reading and Resync All Feeds.
 
@@ -201,15 +228,20 @@ Capture, Reading and Resync All Feeds.
 Settings (⌘,) is a window of its own, **Burrow Settings** (esc or ⌘W closes
 it, and a second ⌘, brings it to the front). It opens where you left it, after
 a relaunch too, and covers the common options: the writing and interface fonts and
-sizes, theme, layout, the quick-capture hotkey, buttons, AI accounts, and the
-tutorial (Help). Everything is also in the plain-text
-[config file](config.md), which Settings writes back to without touching your
+sizes, theme, layout, quiet writing, buttons, Nearby, the quick-capture
+hotkey, [notifications](links-and-sharing.md#notifications), AI accounts,
+extensions, and the tutorial (Help). On a blyg that offers them, it also
+has your blyg's reading rules, quote refresh (HOUSEKEEPING) and video clips.
+⇥ and ⇧⇥ go through every control, and ⏎ or Space presses one. Everything
+is also in the plain-text [config file](config.md), which Settings writes back to without touching your
 comments.
 
-Burrow comes with a Tufte-style light and dark look that follows macOS, and
-other themes, among them a pair that looks like the Mac's own apps (see
-[Themes](themes.md)), and switchable writing and interface fonts: Literata,
-Inter, Source Serif 4, iA Writer Quattro and ET Book are bundled, and system
+Burrow comes with a Tufte-style light and dark look, and other themes, among
+them a pair that looks like the Mac's own apps. Every light theme has a dark
+pair it turns into when your system goes dark (Cutaway turns into Fortress,
+Shola into Shola at night), unless you choose a dark theme of your own (see
+[Themes](themes.md)). There are switchable writing and interface fonts:
+Literata, Inter, Source Serif 4, iA Writer Quattro and ET Book are bundled, and system
 fonts such as New York, Charter, SF Pro and Menlo work too
 (`blygger +list-fonts` lists them).
 
@@ -222,7 +254,7 @@ or move with ⇥ and the arrow keys, and the whole window and the Preview at
 the top of Settings take it on. A click or ⏎ keeps it; esc puts yours back
 (see [Themes](themes.md#choosing-a-theme)).
 
-![Settings](screenshots/settings.png)
+![The Settings window](screenshots/settings.png)
 
 ## Undo
 
@@ -232,7 +264,7 @@ to Tray*. Read marks (one post's, or Mark All Read's), Saved, hoppers and the
 tray undo, and **Edit › Redo** (⇧⌘Z; Ctrl+Y on Windows) does it again. Undo
 brings you back to what it restored and marks it for a moment. In a text
 field, ⌘Z undoes your typing instead. Because these undo, Mark All Read no
-longer asks first. Deleting a draft still does: the blyg deletes it for good.
+longer asks first. Discarding a draft still does: the blyg deletes it for good.
 
 ## Accessibility
 
@@ -275,6 +307,18 @@ notices a change without a restart:
 
 The accent colour follows your system too, in the plain themes (see
 [The accent colour](themes.md#the-accent-colour)).
+
+## Help, the error log and backups
+
+The **Help** menu has **Burrow Help** (⌘?; F1 on Windows), which opens this
+guide, **Keyboard Shortcuts**, **Release Notes**, **Burrow Tutorial** and
+**Report an Issue…**. **Help › Error Log…** lists the errors Burrow showed
+lately, kept across relaunches, with **Copy diagnostics** for a bug report
+(see [How do I report a bug?](faq.md#how-do-i-report-a-bug)).
+
+**File › Download Backup…** opens your blyg's backup (every post, version,
+setting and file) in your browser, where you're signed in to your studio
+(see [Is my data safe?](faq.md#is-my-data-safe-where-is-it)).
 
 ## Offline, and conflicts
 

@@ -2,9 +2,14 @@
 
 Settings live in a plain-text file in the style of Ghostty's config:
 `~/.config/blygger/config`, with one `key = value` per line. Every option is
-optional. Most options can also be changed in Settings (⌘,), which writes
-them back to the file and keeps your comments. **Burrow › Open Config File**
-opens it, and ⇧⌘, reloads it after you edit it by hand.
+optional. Most options can also be changed in the Settings window (⌘,),
+which writes them back to the file and keeps your comments. **Burrow › Open
+Config File** opens it, and ⇧⌘, (**Burrow › Reload Config**) reloads it
+after you edit it by hand. On Windows both are in **Menu › File**.
+
+What Burrow remembers by itself, such as the window's size, the posts
+list's width and where you were when you quit, isn't in this file: it's in
+`state.json` in the data folder, and you never need to edit it.
 
 **Secrets never go in this file.** Your blyg sign-in (browser grant, API
 token or password) and AI API keys are stored in the macOS Keychain, and the
@@ -56,14 +61,21 @@ standard install, it's `/Applications/Burrow.app/Contents/MacOS/blygger`.
 | `+show-config --changes-only=false` | every option, not just the ones you set |
 | `+validate-config` | problems in the config file(s) |
 | `+list-fonts` | fonts for `font-family-writing` / `font-family-ui` |
+| `+list-themes` | every theme, built in and yours |
+| `+copy-theme <built-in> [name]` | copies a built-in theme into the themes folder, to edit (see [Themes](themes.md)) |
 | `+list-keybinds` | every keyboard shortcut, and the ones reserved |
+| `+list-extensions` | every extension, bundled and installed: whether it's on, what it's granted and what it still asks for |
+| `+list-blygs` | every blyg you're signed in to; `*` marks the one you're writing to |
 | `+import-opml <file> [--dry-run]` | subscribes to every feed in an OPML file you don't follow yet ([Import and export subscriptions](reading.md#import-and-export-subscriptions-opml)); `--dry-run` only lists them |
 | `+export-opml <file>` | saves every subscription as an OPML file |
+| `--blyg <host>` | with either OPML command: use this signed-in blyg, not the active one |
 | `+version` (or `--version`, `-V`) | the version |
 | `+help` (or `--help`, `-h`) | this list |
 
-An argument that starts with `blygger:` (a link to Burrow) opens the app,
-and nothing on that command line runs as an action.
+An argument that starts with `blygger:` (a link to Burrow, such as
+`blygger://new`) opens the app, and nothing on that command line runs as an
+action. The links are in
+[Links, sharing, printing and notifications](links-and-sharing.md).
 
 ## Every option
 

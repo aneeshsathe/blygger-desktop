@@ -4,20 +4,23 @@ Burrow is keyboard-first. Every toolbar button's tooltip shows its key, and
 `blygger +list-keybinds` prints this list from the app itself.
 
 **On Windows**, read every ⌘ as **Ctrl** (⌘⏎ is Ctrl+Enter, ⇧⌘, is
-Ctrl+Shift+,), with some exceptions. Versions is Ctrl+Shift+Y, because Ctrl+Y
-is Redo there. Ctrl+Alt is AltGr on Windows, which types a character on many
+Ctrl+Shift+,), and every ⌃⌘ as Ctrl alone (⌃⌘T is Ctrl+T), with some
+exceptions. Versions is Ctrl+Shift+Y, because Ctrl+Y is Redo there (⇧⌘Z on
+a Mac). Ctrl+Alt is AltGr on Windows, which types a character on many
 layouts, so the ⌥⌘ keys that would type one move: shelving Ctrl+Shift+A, a change note Ctrl+Shift+E, Quote into a thread
 Ctrl+Shift+Q, Link post Ctrl+Shift+I, the quote tray Ctrl+Shift+T, Nearby
 Ctrl+Shift+U, Stream and Reader Alt+1 and Alt+2, the sources pane Alt+S, the
-Agentic feed's edition Ctrl+Shift+J; Regenerate (⇧⌘E) is Ctrl+Shift+X; the
-blyg switcher is Ctrl+Shift+L and the blygs Ctrl+Shift+1…9. Three keys a Mac
+Agentic feed's edition Ctrl+Shift+J; Regenerate (⇧⌘E) is Ctrl+Shift+X and
+Subscribe to This Blyg (⇧⌘U) Alt+U; the blyg switcher is Ctrl+Shift+L and the blygs Ctrl+Shift+1…9. Three keys a Mac
 gives other jobs stay as they were on Windows: the command palette (⌃⌘P) is
 Ctrl+Shift+P, Publish Trail (⇧⌘T) Ctrl+Alt+T, and Clip Page (⌃⌘K)
-Ctrl+Shift+C. The ⌃⌘ keys that would land on Ctrl alone move too: Saved
+Ctrl+Shift+C. The ⌃⌘ keys whose Ctrl key is taken (by bold, italic or Open, say)
+move too: Saved
 (⌃⌘B) is Alt+B, the profile (⌃⌘I) Alt+I, a formula (⌃⌘M) Alt+M and Open
 Public Permalink (⌃⌘O) Ctrl+Shift+O. Help (⌘?) is F1, and Paste and Match Style
 (⌥⇧⌘V) Ctrl+Shift+V. Find Next (⌘G) and Find Previous (⇧⌘G) are F3 and
-Shift+F3, so Ctrl+G stays Generate (⌃⌘G on a Mac) and Ctrl+Shift+G Shorten. Discard changes has no key, nor have Use Selection for
+Shift+F3, so Ctrl+G stays Generate (⌃⌘G on a Mac) and Ctrl+Shift+G Shorten.
+Find and Replace, which has no key on a Mac, is Ctrl+H. Discard changes has no key, nor have Use Selection for
 Find (⌘E) and Jump to Selection (⌘J): use Menu › Post › Discard Changes…,
 Menu › Edit › Find, or the toolbar.
 The app's tooltips, menu and `+list-keybinds` show the Windows
@@ -31,10 +34,12 @@ name. Each row shows its key, so it's also a way to learn them. ⏎ runs a row,
 ⌘⏎ runs it and keeps the palette open. Highlighting a theme or font row
 shows it on the whole window at once; ⏎ keeps it, esc puts yours back.
 
-**In Settings** (⌘,), ⇥ and ⇧⇥ move between Writing font, Interface font,
-Writing size, Interface size and Theme, and the arrow keys try each option on the whole window. ⏎ or
-Space keeps it; esc puts yours back (a second esc leaves the row, a third
-closes the Settings window).
+**In Settings** (⌘,), ⇥ and ⇧⇥ go through every control in the order it's
+drawn, each scrolled into view with a ring, and ⏎ or Space presses it. The
+font, size and theme rows (and READ MARKS and BACKGROUND) are one stop each:
+there the arrow keys try each option on the whole window, ⏎ or Space keeps
+it, and esc puts yours back. Otherwise esc (or ⌘W) closes the Settings
+window.
 
 **The standard keys** are the ones every Mac app has: ⌘B and ⌘I are bold and
 italic, ⌘F finds in the post you're writing (⌘G and ⇧⌘G the next and previous
@@ -116,8 +121,8 @@ These belong to one screen or sheet, so they aren't in the table above.
 
 | Key | What it does |
 |---|---|
-| ⏎ | Confirm (publish, delete, discard changes, accept) |
-| esc | Cancel or close |
+| ⏎ | Confirm (publish, discard, accept) |
+| esc, ⌘. | Cancel or close |
 | 1 / 2 / 3 | In a conflict: keep mine, take the server's, keep both |
 | ⇥, F, ← | In a profile: switch tabs, follow the selected entry, go back |
 | j / k, ⏎ or o, w, s | In Catch up: move, open the post, Whole conversation, AI summary (esc stops it) |

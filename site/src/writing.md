@@ -165,6 +165,7 @@ earlier year, and never the same one twice in a month. While the editor is
 still empty, **q** quotes it into the new post, **l** links to it, **o** opens
 it and **r** shows another; the first thing you type sends it away.
 `serendipity = on` also offers posts from the blygs you read.
+
 ### Two posts side by side
 
 **⌥⌘⏎** (Post › Tangle › Open Beside) opens the selected post beside the one you're
@@ -201,7 +202,10 @@ optional **edit note**; ⏎ publishes and esc cancels. A post's first
 publish (v1) adds one quiet line: "This goes public at blyg.example.com.
 Published posts can be withdrawn, not deleted." That's how blygs work: a
 published post stays on the record, and withdrawing it says so visibly. A toast shows the
-result and its address, and ⌃⌘O opens the post on the web.
+result and its address, and ⌃⌘O (Post › Open Public Permalink) opens the
+post's public page. In the toolbar, Publish is the one button in your accent
+colour, at the end of the row; in a narrow window it's the last to fold
+into **»**.
 
 | | |
 |---|---|
@@ -273,7 +277,10 @@ it changed, word by word: added text shaded, removed text struck through.
 Click it again (**Hide changes**) to go back.
 
 **Copy URL** (Post › Copy URL) puts the open post's address on the
-clipboard; in Reading, the open post's.
+clipboard; in Reading, the open post's. **Post › Share…** hands a published
+post to the system's share sheet, and **File › Print…** (⌘P) prints the
+preview; see [Share…](links-and-sharing.md#share) and
+[Print…](links-and-sharing.md#print).
 
 ### Stale Refs
 
@@ -339,8 +346,8 @@ undo this."): ⏎ discards, esc keeps the edits. Then a toast says "Back to v3
 as published".
 
 The public post doesn't change: only your unpublished edits go. Discard is
-unavailable, with the reason on hover, for a draft or scratch note (delete
-those instead), a withdrawn post, a post with no edits, and while you're
+unavailable, with the reason on hover, for a draft or scratch note (use
+Discard Draft… for those), a withdrawn post, a post with no edits, and while you're
 offline, since it needs the blyg. If v3 disclosed generated text, the blyg
 keeps the post marked unpublished after a discard, and the toast says so: ⌘⏎
 publishes it again as v4.
@@ -383,11 +390,12 @@ copy**: open the copy in the pane (for a Substack note, its own page,
 cross-posted. In the web app, the
 post's **⋯ › Copies elsewhere…** does the same, and asks before removing one.
 
-### Delete and withdraw
+### Discard a draft, withdraw a post
 
-Drafts and scratch notes can be discarded: ⇧⌘⌫ (Post › Discard Draft…) asks
-first, since the blyg deletes a draft for good (with its images), and ⌘Z
-can't bring it back. **Published work is never deleted.** Post › Withdraw… withdraws a
+Drafts and scratch notes can be discarded: ⇧⌘⌫ (Post › Discard Draft…, or
+the toolbar's **Discard** on a draft) asks first ("Discard this draft?"),
+since the blyg deletes a draft for good (with its images), and ⌘Z can't
+bring it back. **Published work is never deleted.** Post › Withdraw… withdraws a
 published post instead, with an optional note. Withdrawn posts stay listed as
 withdrawn, and you can't undo it, so Withdraw has no key on purpose.
 
@@ -444,7 +452,9 @@ the panel opens with it quoted, and the page's address under it when the app
 sends one (some browsers do). To give it a key, use System Settings ›
 Keyboard › Keyboard Shortcuts › Services. On Windows, text you copied in the
 last ten seconds shows in the panel as a **quote clipboard** chip; click it to
-quote it. It's never put in for you.
+quote it. It's never put in for you. A bookmarklet or a Shortcut can open
+the panel with a passage too, through a `blygger://capture` link; see
+[`blygger://` links](links-and-sharing.md#blygger-links).
 
 - `capture-default = draft` makes esc save a draft instead.
 - `new-note = scratch` makes the omnibar create scratch notes too, and
@@ -458,7 +468,9 @@ quote it. It's never put in for you.
 ## Links, mentions, images and spelling
 
 - **Paste a link over text.** Select some text and paste a web address to link
-  it, as in WordPress: the text becomes `[text](address)`.
+  it, as in WordPress: the text becomes `[text](address)`. **Edit › Paste
+  and Match Style** (⌥⇧⌘V; Ctrl+Shift+V on Windows) pastes the clipboard's
+  text alone, without its formatting.
 - **Link from Clipboard** (Edit menu, or the command palette) does the same
   with the address you copied, and strips its trackers first, as the web
   studio's "link from clipboard" does: `utm_…` parameters, `fbclid`,
@@ -528,6 +540,9 @@ quote it. It's never put in for you.
   words: a red wavy underline, and right-click for suggestions, Learn Spelling
   and Ignore. Code, links, quotes and TK markers are skipped, and checking
   runs in the background after you pause, so typing stays instant.
+  **⌘;** (Edit › Spelling and Grammar › Check Document Now) goes to the
+  next misspelled word with its suggestions, and **Check Spelling While
+  Typing**, in the same menu, turns the underlines on and off.
   `spellcheck = false` turns it off. On blygger-studio 0.69 it also accepts
   your blyg's dictionary, shared with Studio: Learn Spelling adds the word
   there too, and **Blyg › Dictionary…** lists your words, adds and takes
@@ -595,6 +610,8 @@ back, and each is in **Format** and the command palette too:
 | strike | `~~words~~` (again: plain) |
 | x², x₂ | superscript `x^2^` and subscript `H~2~O`, again: plain. Neither holds a space: select a word or number |
 | highlight | `==words==` (again: plain) |
+| ❝ blockquote | `> ` before the lines, an ordinary quote (again: one level off) |
+| { } code block | the selected lines between code fences, or an empty block |
 | ☐ task list | the lines become `- [ ] …`; press again to tick them (`- [x]`), again to clear the boxes |
 | ▦ table | a two-column table to fill in; or select lines copied from a spreadsheet (tab-separated) and they become a table, the first line its header |
 | ⤢ ⅓, ⅔, full | the size of the image the caret is on: `{width=33%}`, `{width=66%}`, or no size for full width. Only the size after the image changes |
@@ -613,7 +630,7 @@ and video. Click a paragraph in the preview to jump to it.
   room (each keeps a usable minimum); a double-click centres it. Burrow
   remembers where you left it.
 - Drag the line between the posts list and the editor to make the list
-  wider or narrower. It keeps a minimum that grows with Settings' text
+  wider or narrower, or use **View › Wider List** and **Narrower List**. It keeps a minimum that grows with Settings' text
   size, and never squeezes the editor below its own; a double-click puts
   the usual width back, and Burrow remembers the one you chose. With
   VoiceOver or Narrator it is the "Resize the posts list" splitter: focus
@@ -630,6 +647,8 @@ hover it for the status bar. That count is never stored. esc brings everything
 back, and ⌘L still reaches the omnibar.
 
 ![An image in the preview](screenshots/image-preview.png)
+
+![Describing a pasted image](screenshots/image-alt.png)
 
 ## Quoting other posts
 
@@ -836,7 +855,8 @@ it instead, and leaves the gap as it is.
 
 **Highlighting generated text**: the blyg's public
 pages can tint generated passages and mark them with a small robot that says
-what you disclosed. Your blyg's settings (in the Reader's site settings) set
+what you disclosed. **Highlight generated text by default**, in **Blyg › Site
+Settings…** (or the Look step of **Blyg › Set Up Your Blyg…**), sets
 the default; the ⌃⌘G palette sets it per post (default, on or off; **H** cycles
 it), and the preview shows the post as its page will.
 
