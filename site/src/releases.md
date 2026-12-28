@@ -7,16 +7,29 @@ exceptions). The [Changelog](changelog.md) lists every change in detail.
 
 ## Burrow 0.41.0
 
-Not released yet: what's merged so far.
+Read the text in a picture, and watch the clips in what you read.
 
 **Scan Text, on a Mac.** **Post › Scan Text…** reads the words in an image
-(a photo of a page, a screenshot, a sign) and puts them at the caret, as the
-web studio's scan sheet does. macOS's own text recognition reads it on your
-Mac: the image isn't uploaded and nothing is fetched. A word broken with a
-hyphen at a line's end is joined, a paragraph's lines become one, and the
-blank lines between paragraphs stay; the whole insert is one edit Undo takes
-back. Windows has no such reader yet, so the command isn't there. See
+(a photo of a page, a screenshot, a sign) and puts them in your post as a
+paragraph of their own, as the web studio's scan sheet does. macOS's own
+text recognition reads it on your Mac: the image isn't uploaded and nothing
+is fetched. A word broken with a hyphen at a line's end is joined, a
+paragraph's lines become one, and the blank lines between paragraphs stay;
+the whole insert is one edit Undo takes back. The first scan can take a
+while as macOS loads its text recognition; later ones are quick. Windows has
+no such reader yet, so the command isn't there. See
 [Writing](writing.md#links-mentions-images-and-spelling).
+
+**Video clips play.** A clip in a post now plays where it is: in the Reader,
+in a post quoted from another blyg, and in your own preview, where before
+there was a "▶ Video" link. It has its controls, loads only its first frame
+and length until you press play, and never starts, loops or mutes by itself.
+
+**The AI disclosure notice tells the truth.** On blygs from studio 0.73,
+Burrow warned that text generated here would publish with no model and no
+sources. Since 0.36 it's disclosed in the form those blygs read, so the
+warning now comes only on a blyg older than 0.83, and says what's really
+lost there: the sources of text generated from other posts or pages.
 
 ## Burrow 0.40.1
 
