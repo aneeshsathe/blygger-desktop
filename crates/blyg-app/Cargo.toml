@@ -184,6 +184,10 @@ skrifa = "0.44"
 # one gpui-kit pins.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui_apple = { package = "gpui-pre-apple", version = "=0.3.16", features = ["font-kit"] }
+# --- scan text --- A page of known text drawn for the real Vision test
+# (`ocr/vision_tests.rs`): the version and a part of the features GPUI
+# already builds, so no new crate.
+resvg = { version = "0.49", default-features = false, features = ["text"] }
 
 [lints]
 workspace = true

@@ -182,6 +182,8 @@ pub const MAC_ONLY_ACTIONS: &[&str] = &[
     "Zoom",
     "BringAllToFront",
     "Share",
+    // --- scan text --- macOS's text recognition reads it (`crate::ocr`).
+    "ScanText",
 ];
 
 /// The Dock menu `p` shows (`02:T13`): a few commands worth reaching with
@@ -580,6 +582,15 @@ fn post(p: Platform, t: &Toggles) -> Menu {
                 MenuItem::action("Open Beside", app::split::OpenBeside),
             ],
         ),
+    ]);
+    // --- scan text --- an image's text at the caret (the Mac's alone).
+    if p == Platform::Mac {
+        items.push(MenuItem::action(
+            "Scan Text…",
+            app::edit::scan_text::ScanText,
+        ));
+    }
+    items.extend([
         MenuItem::separator(),
         // --- shelf --- --- hoppers --- --- contacts ---
         MenuItem::action("Saved…", app::shelf::ShowShelf),

@@ -4,6 +4,11 @@
 #   scripts/bundle.sh                 # universal (arm64 + x86_64), the default
 #   scripts/bundle.sh --arch arm64    # or x86_64: one architecture only
 #
+# The app holds Scan Text's Vision helper, Contents/Helpers/burrow-ocr:
+# crates/blyg-app/build.rs compiles packaging/ocr/burrow-ocr.swift with
+# `swiftc -O` beside each target's release binary, and the slices are joined
+# here as the binary's are. scripts/sign.sh signs it before the app.
+#
 # Signing is delegated to scripts/sign.sh: Developer ID + notarization when the
 # APPLE_* secrets are set, ad-hoc otherwise (see that script).
 # Outputs:
@@ -57,6 +62,8 @@ export MACOSX_DEPLOYMENT_TARGET="$MACOS_MIN"
 # One build time for every slice of a universal binary (the About window
 # shows it; crates/blyg-app/build.rs reads SOURCE_DATE_EPOCH when set).
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(date +%s)}"
+# Where cargo builds: CARGO_TARGET_DIR when set (an agent's own), else target/.
+TARGET_DIR="${CARGO_TARGET_DIR:-target}"
 BINS=()
 for t in "${TARGETS[@]}"; do
   echo "==> cargo build --release --target $t"
@@ -64,7 +71,7 @@ for t in "${TARGETS[@]}"; do
   # (and so their username) out of the shipped binary.
   RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$HOME=~" \
   cargo build --release --locked -p "$CARGO_PACKAGE" --bin "$BINARY_NAME" --target "$t"
-  BINS+=("target/$t/release/$BINARY_NAME")
+  BINS+=("$TARGET_DIR/$t/release/$BINARY_NAME")
 done
 
 DIST="$ROOT/dist"
@@ -78,6 +85,22 @@ else
   cp "${BINS[0]}" "$APP/Contents/MacOS/$BINARY_NAME"
 fi
 lipo -info "$APP/Contents/MacOS/$BINARY_NAME"
+
+# Scan Text's helper, one slice per target as the binary has (build.rs put
+# each beside its binary).
+mkdir -p "$APP/Contents/Helpers"
+HELPERS=()
+for t in "${TARGETS[@]}"; do
+  h="$TARGET_DIR/$t/release/burrow-ocr"
+  [ -x "$h" ] || { echo "no $h: build.rs compiles it on macOS (needs swiftc)" >&2; exit 1; }
+  HELPERS+=("$h")
+done
+if [ "${#HELPERS[@]}" -gt 1 ]; then
+  lipo -create "${HELPERS[@]}" -output "$APP/Contents/Helpers/burrow-ocr"
+else
+  cp "${HELPERS[0]}" "$APP/Contents/Helpers/burrow-ocr"
+fi
+lipo -info "$APP/Contents/Helpers/burrow-ocr"
 
 # ---- assemble ---------------------------------------------------------------
 sed -e "s/@APP_NAME@/$APP_NAME/g" \

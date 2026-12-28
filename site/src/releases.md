@@ -5,6 +5,19 @@ status bar and its "What's new" card link here. Keys are the Mac's; on
 Windows, Ctrl stands in for ⌘ (see [Keyboard shortcuts](keys.md) for the
 exceptions). The [Changelog](changelog.md) lists every change in detail.
 
+## Burrow 0.41.0
+
+Not released yet: what's merged so far.
+
+**Scan Text, on a Mac.** **Post › Scan Text…** reads the words in an image
+(a photo of a page, a screenshot, a sign) and puts them at the caret, as the
+web studio's scan sheet does. macOS's own text recognition reads it on your
+Mac: the image isn't uploaded and nothing is fetched. A word broken with a
+hyphen at a line's end is joined, a paragraph's lines become one, and the
+blank lines between paragraphs stay; the whole insert is one edit Undo takes
+back. Windows has no such reader yet, so the command isn't there. See
+[Writing](writing.md#links-mentions-images-and-spelling).
+
 ## Burrow 0.40.1
 
 A small fix to match the studio. **Background's "Followed within 3

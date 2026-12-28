@@ -16,6 +16,9 @@
 #     APPLE_API_KEY_ID + APPLE_API_ISSUER + APPLE_API_KEY_P8_BASE64  (App Store Connect API key).
 #                            Developer ID set but no notary credentials → signed, not notarized.
 #
+# Nested code (Scan Text's helper, Contents/Helpers/*) is signed first, the
+# same way, as a bundle is signed from the inside out.
+#
 # Never prints secrets.
 set -euo pipefail
 
@@ -90,6 +93,9 @@ notarize() {
 if ! have APPLE_DEVELOPER_ID_APP; then
   log "no APPLE_DEVELOPER_ID_APP: ad-hoc signing $(basename "$TARGET") (not notarized)"
   if [ "$KIND" = app ]; then
+    for helper in "$TARGET"/Contents/Helpers/*; do
+      [ -f "$helper" ] && codesign --force --sign - --options runtime "$helper"
+    done
     codesign --force --sign - --options runtime --entitlements "$ENTITLEMENTS" "$TARGET"
     codesign --verify --strict --verbose=2 "$TARGET"
   fi
@@ -103,6 +109,11 @@ notary_setup
 case "$KIND" in
   app)
     log "Developer ID signing $(basename "$TARGET") with the hardened runtime"
+    for helper in "$TARGET"/Contents/Helpers/*; do
+      [ -f "$helper" ] || continue
+      codesign --force --timestamp --options runtime \
+        --sign "$APPLE_DEVELOPER_ID_APP" "$helper"
+    done
     codesign --force --timestamp --options runtime \
       --entitlements "$ENTITLEMENTS" \
       --sign "$APPLE_DEVELOPER_ID_APP" "$TARGET"

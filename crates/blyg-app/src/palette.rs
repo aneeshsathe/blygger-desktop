@@ -204,6 +204,14 @@ pub fn aliases(action: &str) -> &'static [&'static str] {
         "MarkSelectionGenerated" => &["impyrt", "generated", "ai text", "disclose"],
         "LinkFromClipboard" => &["paste link", "trackers", "utm", "url"],
         "AttachMedia" => &["image", "picture", "photo", "video", "clip", "upload"],
+        // --- scan text --- the studio's "scan text", and what OCR is called.
+        "ScanText" => &[
+            "ocr",
+            "photo",
+            "text from image",
+            "read image",
+            "recognize text",
+        ],
         _ => &[],
     }
 }
