@@ -35,6 +35,13 @@ pub(crate) struct Line {
 
 /// Why there is no text to insert.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(
+    not(any(target_os = "macos", test)),
+    expect(
+        dead_code,
+        reason = "only the macOS helper refuses these; Windows has no reader"
+    )
+)]
 pub(crate) enum Refusal {
     /// The file isn't an image by its name: the reader isn't asked.
     NotAnImage { name: String },
@@ -198,6 +205,10 @@ pub(crate) fn scan(reader: &dyn Reader, image: &Path) -> Result<String, Refusal>
 
 /// The helper's stdout as lines (its `text` is for people reading it by
 /// hand; the boxes are what make paragraphs).
+#[cfg_attr(
+    not(any(target_os = "macos", test)),
+    expect(dead_code, reason = "the macOS helper's output; Windows has no reader")
+)]
 pub(crate) fn parse(json: &str) -> Result<Vec<Line>, Refusal> {
     #[derive(serde::Deserialize)]
     struct Out {
