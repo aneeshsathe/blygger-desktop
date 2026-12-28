@@ -84,6 +84,46 @@ fn demo_lines() -> Vec<Line> {
     ]
 }
 
+/// Where `text` goes over `old[start..end]` so it is a paragraph of its
+/// own: the range to replace, what replaces it, and where in that the
+/// text ends (the caret). At each end, text on the same line gets a blank
+/// line between (the spaces and tabs beside it go); at a line's start just
+/// after text (or a line's end just before it), one newline makes that
+/// blank line; next to a blank line already, or the post's start or end,
+/// nothing is added.
+fn as_paragraph(
+    old: &str,
+    start: usize,
+    end: usize,
+    text: &str,
+) -> (std::ops::Range<usize>, String, usize) {
+    let blank = |line: &str| line.trim().is_empty();
+    let spaces: &[char] = &[' ', '\t'];
+    let before = &old[..start];
+    let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+    let (from, lead) = if !blank(&before[line_start..]) {
+        (before.trim_end_matches(spaces).len(), "\n\n")
+    } else if line_start == 0 {
+        (start, "")
+    } else {
+        let prev = &before[..line_start - 1];
+        let prev_line = &prev[prev.rfind('\n').map_or(0, |i| i + 1)..];
+        (start, if blank(prev_line) { "" } else { "\n" })
+    };
+    let after = &old[end..];
+    let line_end = after.find('\n').unwrap_or(after.len());
+    let (to, trail) = if !blank(&after[..line_end]) {
+        (old.len() - after.trim_start_matches(spaces).len(), "\n\n")
+    } else if line_end == after.len() {
+        (end, "")
+    } else {
+        let next = &after[line_end + 1..];
+        let next_line = &next[..next.find('\n').unwrap_or(next.len())];
+        (end, if blank(next_line) { "" } else { "\n" })
+    };
+    (from..to, format!("{lead}{text}{trail}"), lead.len() + text.len())
+}
+
 impl MainView {
     /// Hook (`menu_actions`): this file's action.
     pub(super) fn scan_text_actions(
@@ -178,7 +218,8 @@ impl MainView {
     }
 
     /// The read is back: the text at the caret (over a selection, as a
-    /// paste), or on the clipboard when another post is open now.
+    /// paste) as a paragraph of its own ([`as_paragraph`]), or on the
+    /// clipboard when another post is open now.
     fn scan_done(
         &mut self,
         id: &LocalId,
@@ -205,8 +246,9 @@ impl MainView {
         };
         let start = sel.start.min(sel.end).min(old.len());
         let end = sel.start.max(sel.end).min(old.len());
-        let new = format!("{}{text}{}", &old[..start], &old[end..]);
-        self.splice_editor(&old, &new, Some(start + text.len()), window, cx);
+        let (range, insert, caret) = as_paragraph(&old, start, end, &text);
+        let new = format!("{}{insert}{}", &old[..range.start], &old[range.end..]);
+        self.splice_editor(&old, &new, Some(range.start + caret), window, cx);
         self.show_toast(title, None, cx);
     }
 

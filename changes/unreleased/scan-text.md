@@ -3,8 +3,9 @@ section: Added
 - **Writing: Post › Scan Text… reads the words in an image into your post, on
   this Mac.** Pick a photo, a screenshot or a scanned page, and macOS's own
   text recognition reads it (in your Mac's languages where it can); the image
-  is never uploaded and nothing is fetched. The text goes in at the caret as
-  one edit you can undo, tidied as the web studio's scan tidies it: a word
+  is never uploaded and nothing is fetched. The text goes in at the caret
+  (or over a selection) as a paragraph of its own, with a blank line
+  between it and any text beside it, as one edit you can undo, tidied as the web studio's scan tidies it: a word
   broken at a line's end is joined, a paragraph's lines become one, and
   blank lines between paragraphs stay. An image with no text, a file that
   isn't an image, or one that can't be opened says so. One image is read
