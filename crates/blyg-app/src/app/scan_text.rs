@@ -14,7 +14,7 @@
 //! text as it is, as a paste would.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use super::*;
 use crate::ocr::{self, Line, Reader, Refusal};
@@ -31,6 +31,35 @@ fn reader(cx: &App) -> Arc<dyn Reader> {
     cx.try_global::<ScanReader>()
         .map(|r| r.0.clone())
         .unwrap_or_else(ocr::system_reader)
+}
+
+/// The image being read now, app-wide: one helper at a time. Set when a
+/// read starts, and cleared by [`Reading`] when that read ends, however it
+/// ends (an answer, a refusal, the limit), even with its window gone.
+#[derive(Default, Clone)]
+struct UnderWay(Arc<Mutex<Option<String>>>);
+
+impl Global for UnderWay {}
+
+impl UnderWay {
+    fn image(&self) -> Option<String> {
+        self.0.lock().ok().and_then(|g| g.clone())
+    }
+}
+
+/// A read under way: dropped when it ends, which frees [`UnderWay`].
+struct Reading(UnderWay);
+
+impl Drop for Reading {
+    fn drop(&mut self) {
+        if let Ok(mut g) = (self.0).0.lock() {
+            *g = None;
+        }
+    }
+}
+
+fn under_way(cx: &App) -> Option<String> {
+    cx.try_global::<UnderWay>().and_then(UnderWay::image)
 }
 
 /// The image the demo scenes "read" (no file: their reader is canned).
@@ -73,6 +102,9 @@ impl MainView {
         if !ocr::available() {
             return self.say_scan_refusal(&Refusal::Unsupported, cx);
         }
+        if let Some(image) = under_way(cx) {
+            return self.say_scan_under_way(&image, cx);
+        }
         let rx = cx.prompt_for_paths(PathPromptOptions {
             files: true,
             directories: false,
@@ -92,7 +124,8 @@ impl MainView {
     }
 
     /// Read `image`'s text off the UI thread and put it at the caret of the
-    /// post open now. A file that isn't an image is refused at once.
+    /// post open now. A file that isn't an image is refused at once, and so
+    /// is any image while another is being read.
     pub(crate) fn scan_image(
         &mut self,
         image: PathBuf,
@@ -105,9 +138,22 @@ impl MainView {
         if let Some(r) = ocr::judge(&image) {
             return self.say_scan_refusal(&r, cx);
         }
+        if let Some(other) = under_way(cx) {
+            return self.say_scan_under_way(&other, cx);
+        }
+        let reading = {
+            let slot = cx.default_global::<UnderWay>().clone();
+            if let Ok(mut g) = slot.0.lock() {
+                *g = Some(ocr::name_of(&image));
+            }
+            Reading(slot)
+        };
         self.scan_begun(&image, cx);
         let reader = reader(cx);
-        let task = cx.background_spawn(async move { ocr::scan(&*reader, &image) });
+        let task = cx.background_spawn(async move {
+            let _reading = reading;
+            ocr::scan(&*reader, &image)
+        });
         cx.spawn_in(window, async move |this, cx| {
             let result = task.await;
             let _ = this.update_in(cx, |v, window, cx| v.scan_done(&id, result, window, cx));
@@ -162,6 +208,14 @@ impl MainView {
         let new = format!("{}{text}{}", &old[..start], &old[end..]);
         self.splice_editor(&old, &new, Some(start + text.len()), window, cx);
         self.show_toast(title, None, cx);
+    }
+
+    fn say_scan_under_way(&mut self, image: &str, cx: &mut Context<Self>) {
+        self.show_toast(
+            "A scan is under way",
+            Some(format!("Burrow is still reading the text in {image}: one image at a time.").into()),
+            cx,
+        );
     }
 
     fn say_scan_refusal(&mut self, r: &Refusal, cx: &mut Context<Self>) {

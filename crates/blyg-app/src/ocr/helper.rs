@@ -2,6 +2,7 @@
 //! `burrow-ocr` (`packaging/ocr/burrow-ocr.swift`), found and run. The one
 //! place Scan Text starts a process: the image's path goes in, JSON comes
 //! out (`super::parse`); it has no network access and writes no files.
+//! A helper with no answer within `super::LIMIT` is killed.
 //!
 //! Where it is: `Burrow.app/Contents/Helpers/burrow-ocr` in the app
 //! (`scripts/bundle.sh` puts it there, and signs it); beside the binary
@@ -14,10 +15,13 @@
     reason = "Scan Text runs its Vision helper, burrow-ocr, on the image chosen"
 )]
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
 
-use super::{Line, Reader, Refusal, name_of, parse};
+use super::{LIMIT, Line, Reader, Refusal, name_of, parse};
 
 /// The helper's file name, everywhere it is put.
 const NAME: &str = "burrow-ocr";
@@ -47,45 +51,87 @@ pub(crate) fn find() -> Option<PathBuf> {
 
 impl Reader for Helper {
     fn read(&self, image: &Path) -> Result<Vec<Line>, Refusal> {
-        let helper = find().ok_or(Refusal::Missing)?;
-        // A path starting with "-" would read as an option.
-        let arg = if image.to_string_lossy().starts_with('-') {
-            Path::new(".").join(image)
-        } else {
-            image.to_path_buf()
-        };
-        let out = Command::new(&helper).arg(&arg).output().map_err(|e| {
+        read_with(&find().ok_or(Refusal::Missing)?, image, LIMIT)
+    }
+}
+
+/// Run `helper` on `image`, and stop it if it hasn't answered within
+/// `limit`: [`Refusal::TimedOut`], once that child (and only it) has been
+/// killed and reaped.
+pub(crate) fn read_with(helper: &Path, image: &Path, limit: Duration) -> Result<Vec<Line>, Refusal> {
+    // A path starting with "-" would read as an option.
+    let arg = if image.to_string_lossy().starts_with('-') {
+        Path::new(".").join(image)
+    } else {
+        image.to_path_buf()
+    };
+    let mut child = Command::new(helper)
+        .arg(&arg)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| {
             if e.kind() == std::io::ErrorKind::NotFound {
                 Refusal::Missing
             } else {
                 Refusal::Failed(format!("Burrow couldn't start its text reader ({e})."))
             }
         })?;
-        match out.status.code() {
-            Some(0) => parse(&String::from_utf8_lossy(&out.stdout)),
-            Some(UNREADABLE) => Err(Refusal::Unreadable {
-                name: name_of(image),
-            }),
-            code => {
-                let said = String::from_utf8_lossy(&out.stderr);
-                let said = said.lines().next().unwrap_or("").trim();
-                let said = said.strip_prefix("burrow-ocr: ").unwrap_or(said);
-                Err(Refusal::Failed(if said.is_empty() {
-                    match code {
-                        Some(c) => format!("The text reader stopped (status {c})."),
-                        None => "The text reader was stopped.".into(),
-                    }
-                } else {
-                    let mut s: String = said.chars().take(200).collect();
-                    if let Some(first) = s.get(..1) {
-                        s = first.to_uppercase() + &s[1..];
-                    }
-                    if !s.ends_with('.') {
-                        s.push('.');
-                    }
-                    s
-                }))
+    // Both pipes are drained off this thread (a full stderr pipe would
+    // stall the helper), and their ends say the helper is done.
+    let (tx, rx) = mpsc::channel();
+    let (mut out, mut err) = (child.stdout.take(), child.stderr.take());
+    std::thread::spawn(move || {
+        let said = std::thread::spawn(move || {
+            let mut buf = Vec::new();
+            if let Some(e) = err.as_mut() {
+                let _ = e.read_to_end(&mut buf);
             }
+            buf
+        });
+        let mut buf = Vec::new();
+        if let Some(o) = out.as_mut() {
+            let _ = o.read_to_end(&mut buf);
+        }
+        let _ = tx.send((buf, said.join().unwrap_or_default()));
+    });
+    let (stdout, stderr) = match rx.recv_timeout(limit) {
+        Ok(both) => both,
+        Err(_) => {
+            // Our own child, by its handle: nothing else is signalled.
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(Refusal::TimedOut);
+        }
+    };
+    let status = child
+        .wait()
+        .map_err(|e| Refusal::Failed(format!("Burrow lost its text reader ({e}).")))?;
+    match status.code() {
+        Some(0) => parse(&String::from_utf8_lossy(&stdout)),
+        Some(UNREADABLE) => Err(Refusal::Unreadable {
+            name: name_of(image),
+        }),
+        code => {
+            let said = String::from_utf8_lossy(&stderr);
+            let said = said.lines().next().unwrap_or("").trim();
+            let said = said.strip_prefix("burrow-ocr: ").unwrap_or(said);
+            Err(Refusal::Failed(if said.is_empty() {
+                match code {
+                    Some(c) => format!("The text reader stopped (status {c})."),
+                    None => "The text reader was stopped.".into(),
+                }
+            } else {
+                let mut s: String = said.chars().take(200).collect();
+                if let Some(first) = s.get(..1) {
+                    s = first.to_uppercase() + &s[1..];
+                }
+                if !s.ends_with('.') {
+                    s.push('.');
+                }
+                s
+            }))
         }
     }
 }

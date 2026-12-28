@@ -15,6 +15,7 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 #[cfg(target_os = "macos")]
 pub(crate) mod helper;
@@ -45,8 +46,29 @@ pub(crate) enum Refusal {
     Missing,
     /// No reader on this system (Windows).
     Unsupported,
+    /// The helper gave no answer within [`LIMIT`], and was stopped.
+    TimedOut,
     /// Anything else, in the helper's own words or ours.
     Failed(String),
+}
+
+/// How long the helper may take to read one image before it is stopped.
+/// A read takes under a second once Vision is loaded, but the first one
+/// loads Vision's model, and on a busy Mac that first load has taken 89 s:
+/// a minute would have stopped a read that was going to succeed. Two
+/// minutes clears that with room to spare, and still ends a helper that
+/// has hung.
+pub(crate) const LIMIT: Duration = Duration::from_secs(120);
+
+/// [`LIMIT`] in words ("2 minutes"), for the notice.
+fn limit_in_words() -> String {
+    let s = LIMIT.as_secs();
+    if s % 60 == 0 {
+        let m = s / 60;
+        format!("{m} minute{}", if m == 1 { "" } else { "s" })
+    } else {
+        format!("{s} seconds")
+    }
 }
 
 impl Refusal {
@@ -58,6 +80,7 @@ impl Refusal {
             Refusal::NotAnImage { .. } | Refusal::Unreadable { .. } => "Can't scan that",
             Refusal::Missing => "Can't scan text",
             Refusal::Unsupported => "Scan Text is on the Mac only",
+            Refusal::TimedOut => "Scan Text took too long",
             Refusal::Failed(_) => "Couldn't scan that",
         }
         .to_string()
@@ -79,6 +102,11 @@ impl Refusal {
             Refusal::Unsupported => {
                 Some("It reads images with macOS's own text recognition.".into())
             }
+            Refusal::TimedOut => Some(format!(
+                "Burrow stopped its text reader after {} without an answer. Try again: the \
+                 first scan is the slowest, while macOS loads its text recognition.",
+                limit_in_words()
+            )),
             Refusal::Failed(why) => Some(why.clone()),
         }
     }
@@ -136,7 +164,7 @@ const IMAGE_KINDS: &[&str] = &[
 ];
 
 /// The name a notice uses for `path`.
-fn name_of(path: &Path) -> String {
+pub(crate) fn name_of(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_else(|| path.to_string_lossy().into_owned())
