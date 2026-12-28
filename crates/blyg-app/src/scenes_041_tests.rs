@@ -6,6 +6,9 @@
 //!   notice saying so.
 //! - `scan-text-done`: the same image read: its text at the caret, cleaned
 //!   (the broken word joined, the paragraphs kept), and "Scanned … words".
+//!
+//! And `cm-link` (`composer/demo.rs`), which `scripts/docs-screenshots.sh`
+//! found showing no picker: `See also [[gar` typed, the `[[` picker open.
 
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
@@ -71,3 +74,27 @@ fn scan_text_done_puts_the_signs_words_in_the_draft(cx: &mut TestAppContext) {
         "{title}"
     );
 }
+
+/// `cm-link`: `See also [[gar` in the editor, and the link picker open on
+/// it. A typed `[[` opens it only with `bracket-picker = on` (the default,
+/// `quotes`, leaves it as text since 0.21.0, #53), so the scene plays with
+/// that setting, as the tour's picker step says.
+#[gpui_kit::test]
+fn cm_link_shows_the_link_picker(cx: &mut TestAppContext) {
+    let (view, cx) = play("cm-link", cx);
+    let text = view.read_with(cx, |v, cx| v.editor.read(cx).value().to_string());
+    assert!(text.ends_with("\n\nSee also [[gar"), "{text:?}");
+    let open = view.read_with(cx, |v, cx| v.assist.read(cx).picker_open());
+    assert!(open, "the [[ picker is open");
+}
+
+/// `cm-quote`: `![[` on a line of its own, and the quote picker open.
+#[gpui_kit::test]
+fn cm_quote_shows_the_quote_picker(cx: &mut TestAppContext) {
+    let (view, cx) = play("cm-quote", cx);
+    let text = view.read_with(cx, |v, cx| v.editor.read(cx).value().to_string());
+    assert!(text.ends_with("\n\n![["), "{text:?}");
+    let open = view.read_with(cx, |v, cx| v.assist.read(cx).picker_open());
+    assert!(open, "the ![[ picker is open");
+}
+
