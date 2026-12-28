@@ -12,7 +12,8 @@
 //! file under `crates/` changes, so an unchanged tree doesn't recompile the
 //! crate on every build.
 //!
-//! On Windows it also embeds the exe's icon (`windows_icon`).
+//! On Windows it also embeds the exe's icon (`windows_icon`). On macOS it
+//! compiles Scan Text's Vision helper (`ocr_helper`).
 //!
 //! It also writes the `Backend` impls of `SwitchBackend` (forwarding),
 //! `Disconnected` (not-connected answers) and `FakeBackend` (its inherent
@@ -24,7 +25,7 @@
 )]
 #![expect(
     clippy::disallowed_types,
-    reason = "a build script asks git for the commit it embeds"
+    reason = "a build script asks git for the commit it embeds, and swiftc for Scan Text's helper"
 )]
 
 #[path = "build_forwarding.rs"]
@@ -67,6 +68,7 @@ fn main() {
 
     windows_icon(&manifest);
     let out = PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
+    ocr_helper(&manifest, &out);
     forwarding::generate(&manifest, &out);
 }
 
@@ -147,4 +149,82 @@ fn windows_icon(manifest: &Path) {
     embed_resource::compile(&rc, embed_resource::NONE)
         .manifest_optional()
         .unwrap();
+}
+
+/// macOS only: Scan Text's helper (`packaging/ocr/burrow-ocr.swift`),
+/// compiled with `swiftc -O` for this build's target into `OUT_DIR`, then
+/// copied beside the binary (`target/<profile>/burrow-ocr`) where `cargo
+/// run` finds it; a debug build also knows `OUT_DIR`'s copy
+/// (`BURROW_OCR_HELPER_BUILT`), which is how the tests find it. So every
+/// macOS build (CI's clippy and tests too) compiles it, and a Swift file
+/// that doesn't compile fails the build. `scripts/bundle.sh` takes the
+/// copy beside each release binary into the app.
+///
+/// It's compiled again only when the source, the target or the minimum
+/// macOS changes (a stamp in `OUT_DIR`): this script reruns whenever a
+/// file under `crates/` changes, and swiftc takes seconds.
+fn ocr_helper(manifest: &Path, out: &Path) {
+    let source = manifest.join("../../packaging/ocr/burrow-ocr.swift");
+    println!("cargo:rerun-if-changed={}", source.display());
+    println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("macos") {
+        return;
+    }
+    let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {
+        Ok("aarch64") => "arm64",
+        Ok("x86_64") => "x86_64",
+        other => panic!("Scan Text's helper: no Swift target for {other:?}"),
+    };
+    // The app's own floor (packaging/config.env's MACOS_MIN, which
+    // scripts/bundle.sh exports as MACOSX_DEPLOYMENT_TARGET).
+    let min = std::env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "11.0".into());
+    let target = format!("{arch}-apple-macos{min}");
+    let code = std::fs::read_to_string(&source)
+        .unwrap_or_else(|e| panic!("Scan Text's helper: {}: {e}", source.display()));
+    let built = out.join("burrow-ocr");
+    let stamp = out.join("burrow-ocr.stamp");
+    let wanted = format!("{target}\n{code}");
+    let fresh = built.is_file() && std::fs::read_to_string(&stamp).ok().as_deref() == Some(&wanted);
+    if !fresh {
+        let result = Command::new("swiftc")
+            .args(["-O", "-target", &target, "-module-cache-path"])
+            .arg(out.join("swift-module-cache"))
+            .arg("-o")
+            .arg(&built)
+            .arg(&source)
+            .output()
+            .unwrap_or_else(|e| {
+                panic!(
+                    "Scan Text's helper needs swiftc (Xcode, or its Command Line Tools: \
+                     xcode-select --install): {e}"
+                )
+            });
+        if !result.status.success() {
+            panic!(
+                "swiftc couldn't compile {}:\n{}{}",
+                source.display(),
+                String::from_utf8_lossy(&result.stdout),
+                String::from_utf8_lossy(&result.stderr)
+            );
+        }
+        std::fs::write(&stamp, &wanted).expect("the helper's stamp");
+    }
+    println!(
+        "cargo:rustc-env=BURROW_OCR_HELPER_BUILT={}",
+        built.display()
+    );
+    // OUT_DIR is target/[<triple>/]<profile>/build/blyg-app-<hash>/out (or,
+    // with newer Cargo, …/build/blyg-app/<hash>/out): the profile's folder,
+    // where the binary goes, holds `build`.
+    let profile = out
+        .ancestors()
+        .find(|p| p.file_name().is_some_and(|n| n == "build"))
+        .and_then(Path::parent);
+    if let Some(profile) = profile {
+        let beside = profile.join("burrow-ocr");
+        let same = std::fs::read(&beside).ok() == std::fs::read(&built).ok();
+        if !same {
+            std::fs::copy(&built, &beside).expect("the helper beside the binary");
+        }
+    }
 }

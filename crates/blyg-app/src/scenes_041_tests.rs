@@ -49,7 +49,7 @@ fn scan_text_shows_the_image_being_read(cx: &mut TestAppContext) {
         toast(&view, cx),
         (
             "Reading the text in Harbour notice.png…".into(),
-            "On this Mac: the image isn't uploaded.".into()
+            crate::keymap::hint("On this Mac: the image isn't uploaded.").into()
         )
     );
 }

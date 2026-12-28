@@ -389,6 +389,14 @@ scenes! {
         ClipRefused = "clip-refused",
         ErrorLog = "error-log",
     }
+    /// app/scan_text.rs (--- 0.41 scenes ---): Post › Scan Text… on the
+    /// sample draft, a sign's image being read (the notice), then read (its
+    /// text at the end of the draft, "Scanned … words"); a canned reader
+    /// stands in for the helper
+    Main {
+        ScanTextReading = "scan-text",
+        ScanTextDone = "scan-text-done",
+    }
 }
 
 impl Scene {

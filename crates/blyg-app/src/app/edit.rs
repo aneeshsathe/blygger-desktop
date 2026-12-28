@@ -31,6 +31,9 @@ pub(crate) mod stub_clear;
 #[cfg(test)]
 #[path = "writing_additions_tests.rs"]
 mod writing_additions_tests;
+// --- scan text --- Post › Scan Text… (an image's text, read on this Mac)
+#[path = "scan_text.rs"]
+pub(crate) mod scan_text;
 #[cfg(test)]
 #[path = "scan_text_tests.rs"]
 mod scan_text_tests;
@@ -83,6 +86,7 @@ impl MainView {
         let d = self.clip_link_actions(d, cx);
         let d = self.stub_clear_actions(d, cx);
         let d = self.mark_generated_actions(d, cx);
+        let d = self.scan_text_actions(d, cx); // --- scan text ---
         self.attach_actions(d, cx)
     }
 

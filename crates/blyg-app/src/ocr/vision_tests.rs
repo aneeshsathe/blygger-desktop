@@ -26,9 +26,8 @@ fn draw(lines: &[&str], path: &Path) {
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}"><rect width="100%" height="100%" fill="white"/><text font-family="Inter" font-size="40" fill="black">{rows}</text></svg>"#
     );
     let mut opt = usvg::Options::default();
-    opt.fontdb_mut().load_font_data(
-        include_bytes!("../../assets/fonts/inter/Inter-Regular.ttf").to_vec(),
-    );
+    opt.fontdb_mut()
+        .load_font_data(include_bytes!("../../assets/fonts/inter/Inter-Regular.ttf").to_vec());
     let tree = usvg::Tree::from_str(&svg, &opt).expect("the page's SVG");
     let mut pixmap = tiny_skia::Pixmap::new(w, h).expect("a pixmap");
     resvg::render(&tree, tiny_skia::Transform::default(), &mut pixmap.as_mut());

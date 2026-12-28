@@ -35,7 +35,7 @@
 #               what Windows doesn't compile (the updater's tests, which drive
 #               ditto and codesign; keymap::mac_only; the macOS spellchecker;
 #               the hit-test method's; the real fonts'; the verification
-#               script), and
+#               script; Scan Text's real Vision helper), and
 #               crates/blyg-core/tests/it/wording_scan.rs fails when such a
 #               test isn't named here, or a filter names none of them.
 #               Skipped by default on Windows, where it is the normal spelling.
@@ -136,7 +136,7 @@ for step in "${steps[@]}"; do
       platform::hit_test_tests:: real_fonts_tests:: \
       window_menu_tests::the_capture_panel_keeps_the_window_keys \
       window_menu_tests::a_dock_command_reopens_the_main_window_and_runs \
-      menu_commands::cmd_period_cancels_a_sheet ;;
+      menu_commands::cmd_period_cancels_a_sheet ocr::tests::vision:: ;;
     extensions) run "$PY" scripts/community-extensions.py check ;;
     ci-skip) run "$PY" scripts/ci-skip.py check ;;
     web-oracles) web_oracles ;;

@@ -67,9 +67,7 @@ fn use_reader(answer: Result<Vec<Line>, Refusal>, cx: &mut VisualTestContext) ->
 }
 
 fn open(view: &Entity<MainView>, id: &str, cx: &mut VisualTestContext) {
-    view.update_in(cx, |v, window, cx| {
-        v.open(&LocalId(id.into()), window, cx)
-    });
+    view.update_in(cx, |v, window, cx| v.open(&LocalId(id.into()), window, cx));
     cx.run_until_parked();
 }
 
@@ -222,7 +220,7 @@ fn a_notice_says_it_is_reading(cx: &mut TestAppContext) {
         toast(&view, cx),
         (
             "Reading the text in Harbour notice.png…".into(),
-            "On this Mac: the image isn't uploaded.".into()
+            crate::keymap::hint("On this Mac: the image isn't uploaded.").into()
         )
     );
     cx.run_until_parked();
@@ -240,7 +238,11 @@ fn a_post_changed_meanwhile_gets_the_clipboard_instead(cx: &mut TestAppContext) 
     open(&view, PUBLISHED, cx);
     let before = editor_text(&view, cx);
     cx.run_until_parked();
-    assert_eq!(editor_text(&view, cx), before, "the other post is untouched");
+    assert_eq!(
+        editor_text(&view, cx),
+        before,
+        "the other post is untouched"
+    );
     assert_eq!(
         cx.read_from_clipboard().and_then(|c| c.text()).as_deref(),
         Some(NOTICE)

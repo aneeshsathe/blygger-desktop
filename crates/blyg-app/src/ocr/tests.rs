@@ -80,9 +80,10 @@ fn words_are_counted_as_the_studio_counts_them() {
 
 // ------------------------------------------------------------ paragraphs
 
-/// Vision reads lines, not paragraphs: a gap between two lines as tall as
-/// most of a line is a blank line, as a page shows one; a line that starts
-/// above the last one (a new column) starts a paragraph too.
+/// Vision reads lines, not paragraphs: a gap half a line wider than the
+/// page's own gap between lines is a blank line, as a page shows one; a
+/// line that starts above the last one (a new column) starts a paragraph
+/// too.
 #[test]
 fn a_gap_between_lines_is_a_paragraph_break() {
     let lines = [
@@ -98,6 +99,36 @@ fn a_gap_between_lines_is_a_paragraph_break() {
          tide.\n\nAsk at the office for a key.\n\nSecond column"
     );
     assert_eq!(paragraphs(&[]), "");
+}
+
+/// Vision's boxes are tight round the letters, so the gap is judged by the
+/// page's leading: wide leading in a paragraph stays one paragraph.
+#[test]
+fn wide_leading_is_still_one_paragraph() {
+    let lines = [
+        line("one", 0.10, 0.05),
+        line("two", 0.19, 0.05),
+        line("three", 0.28, 0.05),
+        line("four", 0.46, 0.05),
+    ];
+    assert_eq!(paragraphs(&lines), "one\ntwo\nthree\n\nfour");
+}
+
+/// With one gap there's no leading to go by: a gap of most of a line is a
+/// blank line, a small one isn't. Two boxes on one row (overlapping) are
+/// one line's parts, not a new column.
+#[test]
+fn one_gap_and_boxes_side_by_side() {
+    let title = [line("Title", 0.1, 0.1), line("Body", 0.35, 0.1)];
+    assert_eq!(paragraphs(&title), "Title\n\nBody");
+    let close = [line("one", 0.1, 0.1), line("two", 0.22, 0.1)];
+    assert_eq!(paragraphs(&close), "one\ntwo");
+    let row = [
+        line("Name", 0.1, 0.1),
+        line("Price", 0.098, 0.1),
+        line("Tea", 0.22, 0.1),
+    ];
+    assert_eq!(paragraphs(&row), "Name\nPrice\nTea");
 }
 
 // ------------------------------------------------------------ the helper's JSON
@@ -123,7 +154,12 @@ fn an_image_with_no_text_is_no_lines() {
 /// Output that isn't the helper's is a failure that says so, never text.
 #[test]
 fn output_that_isnt_the_helpers_is_refused() {
-    for junk in ["", "not json", r#"{"text":"no lines"}"#, r#"{"lines":[{"y":1}]}"#] {
+    for junk in [
+        "",
+        "not json",
+        r#"{"text":"no lines"}"#,
+        r#"{"lines":[{"y":1}]}"#,
+    ] {
         match parse(junk) {
             Err(Refusal::Failed(why)) => assert!(why.contains("reader"), "{junk}: {why}"),
             other => panic!("{junk}: {other:?}"),
@@ -162,9 +198,11 @@ fn a_scan_is_the_lines_in_paragraphs_cleaned() {
     ]));
     assert_eq!(
         scan(&r, Path::new("/tmp/notice.png")),
-        Ok("The east slipway is closed for repairs until the spring tide.\n\nAsk at the \
+        Ok(
+            "The east slipway is closed for repairs until the spring tide.\n\nAsk at the \
             office."
-            .into())
+                .into()
+        )
     );
 }
 

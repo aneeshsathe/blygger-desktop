@@ -47,6 +47,7 @@ fn key_actions(k: Key) -> &'static [&'static str] {
         Key::ContactsSheet => &["ShowContacts"],
         Key::StaleQuotes => &["ShowStaleQuotes"],
         Key::ClientAccess => &["ShowClientAccess"],
+        Key::ScanText => &["ScanText"], // --- 0.41.0 ---
         Key::Tray => &["AddToTray"],
         Key::Split => &["OpenBeside"],
         Key::CatchUp => &["CatchUp"],

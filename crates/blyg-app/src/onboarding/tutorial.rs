@@ -920,6 +920,7 @@ impl MainView {
         // --- tangles ---
         let d = on!(d, crate::app::trails::PublishTrail, Key::Trail);
         let d = on!(d, crate::app::tray::AddToTray, Key::Tray);
+        let d = on!(d, crate::app::edit::scan_text::ScanText, Key::ScanText); // --- 0.41.0 ---
         let d = on!(d, crate::app::split::OpenBeside, Key::Split);
         // --- nearby ---
         let d = on!(d, crate::app::nearby::ToggleNearby, Key::Nearby);

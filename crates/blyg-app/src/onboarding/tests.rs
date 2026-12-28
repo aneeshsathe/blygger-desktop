@@ -3314,17 +3314,33 @@ fn the_0_41_0_step_teaches_scan_text() {
     assert_eq!(s.id, "scan-text");
     assert!(s.keys.contains(&steps::Key::ScanText), "{}", s.id);
     let mac = s.caption.on(Platform::Mac);
-    for want in ["Post › Scan Text…", "this Mac", "isn't uploaded", "caret", "undo"] {
-        assert!(mac.contains(want), "the Mac's card doesn't say {want}: {mac}");
+    for want in [
+        "Post › Scan Text…",
+        "this Mac",
+        "isn't uploaded",
+        "caret",
+        "undo",
+    ] {
+        assert!(
+            mac.contains(want),
+            "the Mac's card doesn't say {want}: {mac}"
+        );
     }
     let win = s.caption.on(Platform::Windows);
     assert!(win.contains("Mac"), "{win}");
-    assert!(!win.contains("Post › "), "no menu item Windows lacks: {win}");
+    assert!(
+        !win.contains("Post › "),
+        "no menu item Windows lacks: {win}"
+    );
     let writing = steps::TOURS
         .iter()
         .find(|t| t.id == "writing")
         .expect("the writing tour");
-    assert_eq!(writing.steps.last(), Some(&s.id), "the Writing tour's last step");
+    assert_eq!(
+        writing.steps.last(),
+        Some(&s.id),
+        "the Writing tour's last step"
+    );
     let first = super::whats_new::RELEASES[0];
     assert_eq!(first.version, "0.41.0");
     assert_eq!(first.first_step, Some(s.id));

@@ -133,6 +133,8 @@ pub enum Key {
     StaleQuotes,
     /// Blyg › Client Access… is open.
     ClientAccess,
+    /// --- 0.41.0 --- Post › Scan Text… was chosen (its file panel opens).
+    ScanText,
     /// A post went on the quote tray (`q` or ⌥⌘K).
     Tray,
     /// ⌥⌘⏎: a post opened beside the one being written.
@@ -2280,6 +2282,29 @@ pub const STEPS: &[Step] = &[
         settle: false,
         stay: false,
     },
+    // --- 0.41.0 --- Scan Text: an image's text, read on this Mac.
+    Step {
+        id: "scan-text",
+        since: "0.41.0",
+        title: ui_text_per_platform("Scan text from an image", "Scan text, on a Mac"),
+        caption: ui_text_per_platform(
+            "Words in a photo, a screenshot or a scanned page? Post › Scan Text… reads them \
+             with macOS's own text recognition, on this Mac: the image isn't uploaded. The \
+             text lands at the caret, a word broken at a line's end joined and its \
+             paragraphs kept, as one edit you can undo.",
+            "On a Mac, Burrow reads the words in an image with macOS's own text \
+             recognition and puts them at the caret. Windows has no such reader yet, so \
+             Scan Text is the Mac's alone: press Next.",
+        ),
+        keys: &[Key::ScanText],
+        key_label: ui_text_per_platform("Post › Scan Text…", "Next"),
+        region: Region::Editor,
+        button: None,
+        setup: Setup::EnsureOpen,
+        pause_ms: 1600,
+        settle: false,
+        stay: true,
+    },
     Step {
         id: "undo-commands",
         since: "0.36.0",
@@ -2475,6 +2500,7 @@ pub const TOURS: &[Tour] = &[
             "mentions",
             "find-bar",   // --- 0.36.0 ---
             "moved-keys", // --- 0.36.0 ---
+            "scan-text",  // --- 0.41.0 ---
         ],
     },
     Tour {
@@ -2792,6 +2818,7 @@ mod tests {
             Key::Bold,
             Key::Undo,
             Key::Parts,
+            Key::ScanText, // --- 0.41.0 ---
         ] {
             assert!(STEPS.iter().any(|s| s.accepts(k)), "{k:?} isn't taught");
         }

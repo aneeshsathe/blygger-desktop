@@ -267,6 +267,9 @@ impl MainView {
             (Scene::BlygWhatsNewWalk, n) => self.blyg_setup_demo(true, n, window, cx),
             (Scene::ClipRefused, n) => self.clip_refused_demo(n, window, cx),
             (Scene::ErrorLog, n) => self.error_log_demo(n, window, cx),
+            // --- 0.41 scenes ---
+            (Scene::ScanTextReading, n) => self.scan_text_demo(false, n, window, cx),
+            (Scene::ScanTextDone, n) => self.scan_text_demo(true, n, window, cx),
             // --- themes --- chrome surfaces, for the theme audit's captures.
             // A toast with a second line (shown late, so it's up at capture).
             (Scene::Toast, 0) => self.demo_open("01J9QK3", window, cx),
