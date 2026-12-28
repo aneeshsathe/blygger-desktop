@@ -360,7 +360,17 @@ fn a_second_scan_waits_for_the_first(cx: &mut TestAppContext) {
         v.scan_text(window, cx);
         (second, toast_of(v))
     });
-    assert_eq!(said, (under_way.clone(), under_way));
+    // Windows has no reader, so its menu command says that before anything
+    // else; a scan under way there can only have come from a test's reader.
+    let menu = if cfg!(target_os = "macos") {
+        under_way.clone()
+    } else {
+        (
+            "Scan Text is on the Mac only".to_string(),
+            "It reads images with macOS's own text recognition.".to_string(),
+        )
+    };
+    assert_eq!(said, (under_way, menu));
     cx.run_until_parked();
     assert_eq!(
         *reader.asked.lock().unwrap(),
