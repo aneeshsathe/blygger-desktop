@@ -730,3 +730,29 @@ fn a_quote_in_the_reader_is_a_quote_box_not_its_directive(cx: &mut TestAppContex
         "{page}"
     );
 }
+
+/// --- video clips --- `rd-clip`: a post from another blyg with a clip,
+/// open in the Reader, where the clip is a player its page lets load.
+#[gpui_kit::test]
+fn the_clip_scene_opens_a_post_whose_clip_plays(cx: &mut TestAppContext) {
+    let (view, _, log, cx) = setup(cx);
+    for n in 0..2 {
+        view.update_in(cx, |v, window, cx| {
+            v.reading_demo(crate::scenes::Scene::RdClip, n, window, cx)
+        });
+        settle(cx);
+    }
+    let page = last(&log, Which::Reader);
+    assert!(page.contains("media-src https:;"), "{page}");
+    let at = page.find("<video").expect("a player");
+    let tag = &page[at..at + page[at..].find('>').expect("its open tag")];
+    assert!(tag.contains("src=\"https://"), "{tag}");
+    assert!(tag.contains("poster=\"https://"), "{tag}");
+    for attr in ["controls", "preload=\"metadata\"", "playsinline"] {
+        assert!(tag.contains(attr), "{attr}: {tag}");
+    }
+    for gone in ["autoplay", "loop", "muted"] {
+        assert!(!tag.contains(gone), "{gone}: {tag}");
+    }
+    assert!(!page.contains("blyg-clip"), "{page}");
+}

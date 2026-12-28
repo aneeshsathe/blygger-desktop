@@ -412,3 +412,7 @@ mod tests {
         assert!(html.ends_with("retrieved Jul 1, 2026</p>"));
     }
 }
+
+#[cfg(test)]
+#[path = "reader_media_tests.rs"]
+mod reader_media_tests;

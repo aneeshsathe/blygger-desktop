@@ -27,6 +27,9 @@ pub mod webview;
 mod ui_tests;
 
 #[cfg(test)]
+#[path = "clip_tests.rs"]
+mod clip_tests;
+#[cfg(test)]
 #[path = "reader_room_tests.rs"]
 mod reader_room_tests;
 #[cfg(test)]
