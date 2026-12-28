@@ -5,7 +5,8 @@
 //! - `scan-text`: the sample draft open and an image being read: the
 //!   notice saying so.
 //! - `scan-text-done`: the same image read: its text at the caret, cleaned
-//!   (the broken word joined, the paragraphs kept), and "Scanned … words".
+//!   (the broken word joined, the paragraphs kept), a paragraph of its
+//!   own after the draft's last sentence, and "Scanned … words".
 //!
 //! And `cm-link` (`composer/demo.rs`), which `scripts/docs-screenshots.sh`
 //! found showing no picker: `See also [[gar` typed, the `[[` picker open.
@@ -68,6 +69,9 @@ fn scan_text_done_puts_the_signs_words_in_the_draft(cx: &mut TestAppContext) {
         ),
         "{text}"
     );
+    // Its own paragraph, not glued to the sentence the caret was after.
+    assert!(!text.contains(".HARBOUR"), "{text}");
+    assert!(text.contains(".\n\nHARBOUR NOTICE\n\n"), "{text}");
     let (title, _) = toast(&view, cx);
     assert!(
         title.starts_with("Scanned ") && title.ends_with(" words"),

@@ -174,8 +174,9 @@ fn scan_text_has_no_key_and_is_in_the_palette() {
 
 // ------------------------------------------------------------ the scan
 
-/// The text lands at the caret, cleaned as the studio cleans it, as one
-/// edit: one undo takes it all back. The image is never sent.
+/// The text lands at the caret, cleaned as the studio cleans it, as a
+/// paragraph of its own and as one edit: one undo takes it all back. The
+/// image is never sent.
 #[gpui_kit::test]
 fn the_text_lands_at_the_caret_as_one_edit(cx: &mut TestAppContext) {
     let (view, fake, cx) = setup(cx);
@@ -186,7 +187,7 @@ fn the_text_lands_at_the_caret_as_one_edit(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(
         editor_text(&view, cx),
-        format!("Seen today: {NOTICE}\n\nThat's all.")
+        format!("Seen today:\n\n{NOTICE}\n\nThat's all.")
     );
     assert_eq!(toast(&view, cx).0, "Scanned 15 words");
     assert_eq!(
@@ -206,7 +207,8 @@ fn the_text_lands_at_the_caret_as_one_edit(cx: &mut TestAppContext) {
     assert_eq!(editor_text(&view, cx), "Seen today: \n\nThat's all.");
 }
 
-/// A selection is replaced, as a paste replaces it.
+/// A selection is replaced, as a paste replaces it, and the text is a
+/// paragraph of its own by the same rules at the selection's two ends.
 #[gpui_kit::test]
 fn the_text_replaces_a_selection(cx: &mut TestAppContext) {
     let (view, _, cx) = setup(cx);
@@ -217,7 +219,68 @@ fn the_text_replaces_a_selection(cx: &mut TestAppContext) {
     });
     scan(&view, "/tmp/sign.jpg", cx);
     cx.run_until_parked();
-    assert_eq!(editor_text(&view, cx), "Before Ask at the office. after");
+    assert_eq!(
+        editor_text(&view, cx),
+        "Before\n\nAsk at the office.\n\nafter"
+    );
+}
+
+/// The text read is a paragraph of its own wherever the caret is: after
+/// text on its line, a blank line comes first (the spaces before the caret
+/// go); at the start of a line just after text, one newline makes that
+/// blank line; at a line with a blank line before it already, or the
+/// start of the post, nothing is added. The end is the same: text after
+/// the caret on its line, or on the next line, gets a blank line before
+/// it. The caret lands at the end of what was read.
+#[gpui_kit::test]
+fn the_text_is_a_paragraph_of_its_own(cx: &mut TestAppContext) {
+    const READ: &str = "Ask at the office.";
+    let (view, _, cx) = setup(cx);
+    use_reader(Ok(vec![line(READ, 0.1)]), cx);
+    let point = "Tides are slow, and that is the point.";
+    let cases: [(&str, &str, usize, String); 7] = [
+        ("after the last sentence", point, point.len(), format!("{point}\n\n{READ}")),
+        (
+            "in the middle of a line",
+            "Before after",
+            7,
+            format!("Before\n\n{READ}\n\nafter"),
+        ),
+        (
+            "at a line's start, just after text",
+            "First line.\nSecond line.",
+            12,
+            format!("First line.\n\n{READ}\n\nSecond line."),
+        ),
+        (
+            "at an empty line between two paragraphs",
+            "First.\n\n\n\nLast.",
+            8,
+            format!("First.\n\n{READ}\n\nLast."),
+        ),
+        (
+            "at the empty line of a blank line",
+            "First.\n\nLast.",
+            7,
+            format!("First.\n\n{READ}\n\nLast."),
+        ),
+        (
+            "at the end of a line, the next one text",
+            "First.\nLast.",
+            6,
+            format!("First.\n\n{READ}\n\nLast."),
+        ),
+        ("in an empty post", "", 0, READ.to_string()),
+    ];
+    for (what, text, caret, want) in cases {
+        write(&view, cx, text, caret);
+        scan(&view, "/tmp/sign.png", cx);
+        cx.run_until_parked();
+        assert_eq!(editor_text(&view, cx), want, "{what}");
+        let at = view.read_with(cx, |v, cx| v.editor.read(cx).cursor());
+        let end = want.find(READ).unwrap() + READ.len();
+        assert_eq!(at, end, "{what}: the caret after what was read");
+    }
 }
 
 /// While it reads, a notice says so, naming the image, and that it stays
