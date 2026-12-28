@@ -102,6 +102,18 @@ fn toast(view: &Entity<MainView>, cx: &mut VisualTestContext) -> (String, String
     })
 }
 
+fn toast_of(v: &MainView) -> (String, String) {
+    v.toast
+        .as_ref()
+        .map(|t| {
+            (
+                t.text.to_string(),
+                t.sub.as_ref().map(|s| s.to_string()).unwrap_or_default(),
+            )
+        })
+        .unwrap_or_default()
+}
+
 fn scan(view: &Entity<MainView>, path: &str, cx: &mut VisualTestContext) {
     view.update_in(cx, |v, window, cx| {
         v.scan_image(PathBuf::from(path), window, cx)
@@ -256,7 +268,81 @@ fn a_post_changed_meanwhile_gets_the_clipboard_instead(cx: &mut TestAppContext) 
     );
 }
 
+// ------------------------------------------------------------ one at a time
+
+/// A second scan while one is under way starts no second helper: it says a
+/// scan is under way, and the first one's text lands once. When it's done,
+/// the next scan runs.
+#[gpui_kit::test]
+fn a_second_scan_waits_for_the_first(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    let reader = use_reader(Ok(notice()), cx);
+    write(&view, cx, "", 0);
+    let under_way = (
+        "A scan is under way".to_string(),
+        "Burrow is still reading the text in Harbour notice.png: one image at a time."
+            .to_string(),
+    );
+    // In one turn of the UI, so the first read can't have finished: the
+    // second image, then Post › Scan Text…, which says so before it asks
+    // for an image.
+    let said = view.update_in(cx, |v, window, cx| {
+        v.scan_image(PathBuf::from("/tmp/Harbour notice.png"), window, cx);
+        v.scan_image(PathBuf::from("/tmp/Second sign.png"), window, cx);
+        let second = toast_of(v);
+        v.scan_text(window, cx);
+        (second, toast_of(v))
+    });
+    assert_eq!(said, (under_way.clone(), under_way));
+    cx.run_until_parked();
+    assert_eq!(
+        *reader.asked.lock().unwrap(),
+        vec![PathBuf::from("/tmp/Harbour notice.png")],
+        "one helper"
+    );
+    assert_eq!(editor_text(&view, cx), NOTICE);
+    assert_eq!(toast(&view, cx).0, "Scanned 15 words");
+    scan(&view, "/tmp/Second sign.png", cx);
+    cx.run_until_parked();
+    assert_eq!(reader.asked.lock().unwrap().len(), 2, "the next scan runs");
+}
+
+/// A refusal ends the scan too: the next one isn't held up.
+#[gpui_kit::test]
+fn a_refused_scan_holds_up_no_other(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    let reader = use_reader(Err(Refusal::NoText), cx);
+    write(&view, cx, "Kept.", 5);
+    scan(&view, "/tmp/sky.png", cx);
+    cx.run_until_parked();
+    scan(&view, "/tmp/sky.png", cx);
+    cx.run_until_parked();
+    assert_eq!(reader.asked.lock().unwrap().len(), 2);
+    assert_eq!(toast(&view, cx).0, "No text found in that image");
+}
+
 // ------------------------------------------------------------ the refusals
+
+/// The helper ran out of time (`ocr::LIMIT`): it was stopped, and the
+/// notice says so plainly; the post is left as it was.
+#[gpui_kit::test]
+fn a_scan_that_runs_out_of_time_says_so(cx: &mut TestAppContext) {
+    let (view, _, cx) = setup(cx);
+    use_reader(Err(Refusal::TimedOut), cx);
+    write(&view, cx, "Kept.", 5);
+    scan(&view, "/tmp/sign.png", cx);
+    cx.run_until_parked();
+    assert_eq!(editor_text(&view, cx), "Kept.");
+    assert_eq!(
+        toast(&view, cx),
+        (
+            "Scan Text took too long".into(),
+            "Burrow stopped its text reader after 2 minutes without an answer. Try again: \
+             the first scan is the slowest, while macOS loads its text recognition."
+                .into()
+        )
+    );
+}
 
 #[gpui_kit::test]
 fn no_text_found_changes_nothing(cx: &mut TestAppContext) {

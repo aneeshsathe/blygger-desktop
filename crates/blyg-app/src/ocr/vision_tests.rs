@@ -85,3 +85,22 @@ fn the_helper_finds_no_text_on_a_blank_page() {
     draw(&[""], &page);
     assert_eq!(scan(&*system_reader(), &page), Err(Refusal::NoText));
 }
+
+/// A helper that never answers is stopped at its limit, and only it: the
+/// read comes back as [`Refusal::TimedOut`] once the child it started has
+/// been killed and reaped (`read_with` waits for it), not when the child
+/// would have finished. The stand-in is a script that `exec`s a long sleep,
+/// so the process the runner started is the one that hangs.
+#[test]
+fn a_helper_that_never_answers_is_stopped_at_its_limit() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let hang = dir.path().join("burrow-ocr");
+    std::fs::write(&hang, "#!/bin/sh\nexec /bin/sleep 30\n").unwrap();
+    std::fs::set_permissions(&hang, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let page = dir.path().join("notice.png");
+    assert_eq!(
+        super::super::helper::read_with(&hang, &page, std::time::Duration::from_millis(300)),
+        Err(Refusal::TimedOut)
+    );
+}

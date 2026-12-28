@@ -291,6 +291,14 @@ fn each_refusal_says_what_happened() {
             "Couldn't scan that",
             Some("Vision fell over"),
         ),
+        (
+            Refusal::TimedOut,
+            "Scan Text took too long",
+            Some(
+                "Burrow stopped its text reader after 2 minutes without an answer. Try \
+                 again: the first scan is the slowest, while macOS loads its text recognition.",
+            ),
+        ),
     ];
     for (r, title, detail) in cases {
         assert_eq!(r.title(), title, "{r:?}");
