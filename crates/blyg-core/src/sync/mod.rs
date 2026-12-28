@@ -36,6 +36,12 @@ pub(crate) use worker::{Msg, spawn};
 /// so it is only ever cleared (once a push with provenance lands).
 pub const PROVENANCE_UNAVAILABLE: &str = "tk_provenance_unavailable";
 
+/// `meta` key: the no-disclosure notice (`CoreEvent::ProvenanceUnavailable`)
+/// was said for this blyg. Cleared when a later save's answer shows the
+/// blyg reading the names an `impyrt` scope gives, so it is said again if
+/// that ever stops.
+pub const SOURCES_UNREAD_SAID: &str = "impyrt_sources_unread_said";
+
 /// `meta` key: the change epoch (`GET /api/changes`) the
 /// stored revisions belong to.
 pub const CHANGES_EPOCH: &str = "changes_epoch";
@@ -1456,13 +1462,21 @@ impl Engine {
             self.emit(CoreEvent::ItemsChanged);
         }
         match names_read(content, w) {
-            Some(true) if self.store.meta(NAMES_SOURCES).is_none() => {
-                self.store.set_meta(NAMES_SOURCES, "1")?
+            Some(true) => {
+                if self.store.meta(NAMES_SOURCES).is_none() {
+                    self.store.set_meta(NAMES_SOURCES, "1")?;
+                }
+                if self.store.meta(SOURCES_UNREAD_SAID).is_some() {
+                    self.store.delete_meta(SOURCES_UNREAD_SAID)?;
+                }
             }
-            Some(false) if self.store.meta(NAMES_SOURCES).is_some() => {
-                self.store.delete_meta(NAMES_SOURCES)?
+            Some(false) => {
+                if self.store.meta(NAMES_SOURCES).is_some() {
+                    self.store.delete_meta(NAMES_SOURCES)?;
+                }
+                self.sources_unread()?;
             }
-            _ => {}
+            None => {}
         }
         Ok(())
     }
@@ -1486,11 +1500,12 @@ impl Engine {
 
     /// This blyg records generation provenance itself and will not take
     /// Burrow's (contract 7.0.0). Noted for the session, so no later push
-    /// offers it, and said once per local database: text generated in the
-    /// app will publish here with no model and no sources, which the author
-    /// needs to know while they are still writing rather than at publish
-    /// time (`Backend::provenance_available`,
-    /// `ai::generate::publish_needs_warning`).
+    /// offers it, and on disk, which the UI reads
+    /// (`Backend::provenance_available`, `publish_would_hide_generated`).
+    /// Nothing is said here: the text Burrow generates is written in the
+    /// `impyrt` form, which such a blyg discloses with its model, and from
+    /// studio 0.83 with its sources ([`Engine::sources_unread`] says when
+    /// it doesn't).
     ///
     /// The two live for different spans on purpose. The session flag is
     /// what skips the ask, so it dies with the session and a blyg that
@@ -1502,6 +1517,22 @@ impl Engine {
         self.state().provenance_refused = true;
         if self.store.meta(PROVENANCE_UNAVAILABLE).is_none() {
             self.store.set_meta(PROVENANCE_UNAVAILABLE, "1")?;
+        }
+        Ok(())
+    }
+
+    /// A save's answer shows this blyg didn't read the names an `impyrt`
+    /// scope gives (a studio before 0.83 reads such a scope as an ordinary
+    /// one). Where it takes no provenance from a client either, text
+    /// generated here from other posts or pages publishes with no model and
+    /// no sources: said once per local database, while the author is still
+    /// writing rather than at publish time
+    /// (`ai::generate::publish_needs_warning` is the backstop).
+    fn sources_unread(&self) -> Result<()> {
+        if self.store.meta(PROVENANCE_UNAVAILABLE).is_some()
+            && self.store.meta(SOURCES_UNREAD_SAID).is_none()
+        {
+            self.store.set_meta(SOURCES_UNREAD_SAID, "1")?;
             self.emit(CoreEvent::ProvenanceUnavailable);
         }
         Ok(())

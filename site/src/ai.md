@@ -169,13 +169,18 @@ sends it to your blyg with the text (see
 [Server requirements](server.md)).
 
 **A blyg on blygger-studio 0.73 or later records disclosure itself and no
-longer accepts Burrow's.** On such a blyg, text generated here publishes with
-no model and no sources attached. Burrow asks your blyg once a session, and
-when that's the answer it tells you while you're still writing rather than
-waiting for the publish sheet, so the choice isn't sprung on you after a whole
-post. The warning before publishing stays as a backstop, with Cancel the
-default. Proofreading's fixes are disclosed too: each one you accept is
-written as generated text naming the model.
+longer accepts Burrow's.** On such a blyg, Burrow writes generated text in the
+form the blyg reads (`[TK]impyrt …[/TK]`), so it is still disclosed: with the
+model that wrote it, and from blygger-studio 0.83 with the posts and pages it
+drew on, which are credited and sent a mention. A blyg between 0.73 and 0.83
+records the model only of text generated from its instruction alone; text
+generated from other posts or pages would publish there with no model and no
+sources. When a save shows your blyg is one of those, Burrow tells you once,
+while you're still writing rather than waiting for the publish sheet, so the
+choice isn't sprung on you after a whole post. The warning before publishing
+stays as a backstop, with Cancel the default. Proofreading's fixes are
+disclosed too: each one you accept is written as generated text naming the
+model.
 
 If generated text in a thread holds a quote (`![[id]]` on its own line) that
 the gap's instruction didn't ask for, the publish sheet warns you: publishing

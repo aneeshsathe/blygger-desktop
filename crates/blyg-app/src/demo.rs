@@ -252,8 +252,9 @@ impl MainView {
             (Scene::Newer, 0) => self.demo_open("01J9QK3", window, cx),
             (Scene::Newer, 2) => self.server_newer("7.0.0", cx),
             // --- private items --- the sign-in that can't see private
-            // posts, and the blyg that records AI disclosure itself: the
-            // two notices contract 7 brought (`server_notice.rs`).
+            // posts, and the blyg that doesn't record the sources of
+            // generated text: two notices contract 7 brought
+            // (`server_notice.rs`).
             (Scene::PrivateHidden, 0) => self.demo_open("01J9QK3", window, cx),
             (Scene::PrivateHidden, 2) => self.private_items_hidden(cx),
             (Scene::NoDisclosure, 0) => self.demo_open("01J9QK3", window, cx),

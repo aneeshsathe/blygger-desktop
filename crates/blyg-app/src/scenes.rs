@@ -355,7 +355,7 @@ scenes! {
         Newer = "newer",
         // --- private items --- contract 7's two new notices, which until
         // now no scene showed: this sign-in can't see your private posts;
-        // the blyg records AI disclosure itself. Both are sticky, so a
+        // the blyg doesn't record generated text's sources. Both are sticky, so a
         // shot catches them. And Saved's sheet, where its sync line is.
         PrivateHidden = "private-hidden",
         NoDisclosure = "no-disclosure",

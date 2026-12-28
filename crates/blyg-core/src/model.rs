@@ -1764,13 +1764,16 @@ pub enum CoreEvent {
     /// here until Burrow is updated (`api::Contract::Newer`). Sent once per
     /// session, when first noticed.
     ServerNewer(String),
-    /// --- private items --- This blyg records the provenance of generated
-    /// text itself and will not take Burrow's (contract 7.0.0 dropped
-    /// `provenance` from item create and edit). Text generated in the app
-    /// publishes here with no model and no sources, so the author is told
-    /// while they are still writing rather than at publish time. Sent once
-    /// per local database, when first noticed; cleared if a later push with
-    /// provenance lands. See `Backend::provenance_available`.
+    /// --- private items --- This blyg takes no provenance from a client
+    /// (contract 7.0.0 dropped `provenance` from item create and edit) and,
+    /// as a save's answer showed, doesn't read the sources an `impyrt` scope
+    /// names (a studio before 0.83). Text generated in the app from other
+    /// posts or pages publishes here with no model and no sources, so the
+    /// author is told while they are still writing rather than at publish
+    /// time; text from its instruction alone is still disclosed with its
+    /// model. Sent once per local database (`sync::SOURCES_UNREAD_SAID`),
+    /// and again only after an answer has shown the names read. Never for
+    /// the refusal alone: a contract 7 blyg discloses the `impyrt` form.
     ProvenanceUnavailable,
     /// --- private items --- This sign-in hasn't got `owner:private`, so
     /// the blyg leaves its private items out of every list rather than

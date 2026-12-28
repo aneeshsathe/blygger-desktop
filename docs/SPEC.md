@@ -661,18 +661,23 @@ measured. The skip is driven by a session flag and the mark on disk
 with disclosure: a mark that drove the skip itself could never be cleared, so a blyg
 that would take provenance again — or one `refuses_key` misread — would be shut out for
 good. One probe a session, then one request a save, and a studio that takes it again is
-believed on the next launch. Text generated in
-Burrow then publishes with no model and no sources, which is a decision-#37 failure, so
-it is said once while the author is still writing rather than at publish time
-(`CoreEvent::ProvenanceUnavailable`, `server_notice::NO_DISCLOSURE_TOAST`); the
-publish-time warning (`ai::generate::publish_needs_warning`) stays as the backstop.
-Marking such text in the text instead (`[TK]impyrt=…[/TK]`) is lossier still, and in
-three ways: it discloses no sources at all (`sources: []` by grammar), it takes the
-instruction's place (the keyword occupies the instruction slot), and it carries no
-generation time at all — only an optional model name (the studio's `IMPYRT_INLINE`).
-Protocol §5.7 RECOMMENDS both `model` and `at`, and the conformance toolkit raises an
-advisory warning on an `impyrt` entry with no `at`. So it is not a silent substitute;
-carrying the instruction in a comment to self beside it is Burrow 0.30.0.
+believed on the next launch. The refusal alone no longer means generated text goes
+undisclosed: since 0.36 Burrow writes what its AI generates in the `impyrt` form, which
+every contract 7 studio reads with its model, and from studio 0.83 with the sources it
+names too (see "Generated text names its sources (studio 0.83)" below). So the
+no-disclosure notice (`CoreEvent::ProvenanceUnavailable`,
+`server_notice::NO_DISCLOSURE_TOAST`) is said only where it is true: on a blyg that
+refused the key, when a save's answer shows the blyg didn't read the names a scope
+gives (`impyrt::names_read` is `Some(false)`, a studio before 0.83, which reads such a
+scope as an ordinary one). There, text generated from other posts or pages publishes
+with no model and no sources, a decision-#37 failure, so it is said once a local
+database (meta `impyrt_sources_unread_said`, cleared when a later answer reads the
+names) while the author is still writing rather than at publish time; text generated
+from its instruction alone names only its model and stays disclosed. The publish-time
+warning (`ai::generate::publish_needs_warning`) stays as the backstop. Until 0.41 the
+notice came with the refusal itself, on every contract 7 blyg, and said every
+generated word would publish with no model and no sources, which had stopped being
+true there in 0.36.
 
 The authoritative contract is upstream blygger-studio's OpenAPI document
 (`openapi.json`, contract 5.0.0 from studio v0.49.12, vendored as
